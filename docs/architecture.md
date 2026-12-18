@@ -17,6 +17,8 @@ Python 3 reference engine; the browser implementation is not yet scaffolded.
 | Level content and tests | `tools/levels_data.py`, `tools/levels.py`, `tools/verify.py` | Canonical L1–L5 data; action notation `M/B/G/X/W/E`; exact ghost preview; replays all five 3★ walkthroughs |
 | Solver | `tools/solver.py` | Breadth-first turn solver used for small-squad verification (L1–L2) |
 | Project docs | `docs/README.md`, `docs/project-context.md`, `docs/requirements/` | Overview, factory context, living requirements |
+| Pages preview / deploy | `site/index.html`, `.github/workflows/pages.yml` | Static placeholder landing page now; workflow builds `dist/` once the browser app exists |
+| Factory hooks | `scripts/factory/checks.sh`, `scripts/factory/post_merge.sh` | `checks.sh` runs `tools/verify.py`; `post_merge.sh` dispatches the Pages deployment after auto-merge |
 
 **Verification command:** `python3 tools/verify.py` from the repository root.
 **No backend, no network calls, no RNG** in the rules or play loop.
@@ -47,9 +49,24 @@ src/
   restores the start of the latest completed player turn (or the defeat turn
   from the Defeat screen), costs one of two charges per attempt, and never
   affects stars.
-- **Static delivery:** Vite build deployed to a CDN as a PWA with precached
-  assets; `localStorage` stores best stars/unlocks/settings and an optional
-  active-attempt snapshot. No accounts, analytics by default, or server runtime.
+- **Static delivery / GitHub Pages:** the game is published to GitHub Pages as
+  a PWA at **https://mode777.github.io/wizbreach/** (project site, base path
+  `/wizbreach/`). `localStorage` stores best stars/unlocks/settings and an
+  optional active-attempt snapshot. No accounts, analytics by default, or
+  server runtime.
+- **Deployment pipeline:** `.github/workflows/pages.yml` runs on pushes to
+  `main` and `workflow_dispatch`. It sets up Node 24, runs
+  `actions/configure-pages` (whose `base_path` is exported as
+  `VITE_BASE_PATH`), and then:
+  - if `package.json` exists, installs dependencies, runs `npm run build`, and
+    deploys `dist/`; or
+  - if no browser app exists yet, stages and deploys the static placeholder
+    `site/index.html`.
+  The future Vite config must use `VITE_BASE_PATH` (or relative `./`) as its
+  `base` so assets resolve under `/wizbreach/`. Factory auto-merges use
+  `GITHUB_TOKEN`, which does not trigger `push` workflows, so
+  `scripts/factory/post_merge.sh` explicitly dispatches `pages.yml` after each
+  merged implementation PR.
 
 ## Boundaries and extension contracts
 

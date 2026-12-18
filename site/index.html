@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0a1e">
+  <meta name="description" content="WIZBREACH — a super-reduced isometric tactics puzzle mixing Tactical Breach Wizards knockback comedy with Into the Breach deterministic defense. Coming soon to GitHub Pages.">
+  <title>WIZBREACH — Three pocket wizards. One tiny ward.</title>
+  <style>
+    :root {
+      --bg: #0c0a1e;
+      --bg-2: #17112f;
+      --panel: rgba(255, 255, 255, 0.055);
+      --line: rgba(255, 255, 255, 0.12);
+      --ink: #fbf4e8;
+      --muted: #c8bedf;
+      --gold: #ffc857;
+      --gold-ink: #2a1a00;
+      --teal: #37d6c9;
+      --coral: #ff7a7a;
+      --violet: #b07cff;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100dvh;
+      color: var(--ink);
+      background:
+        radial-gradient(900px 520px at 12% -8%, rgba(123, 92, 255, 0.42), transparent 62%),
+        radial-gradient(760px 520px at 96% 104%, rgba(55, 214, 201, 0.20), transparent 60%),
+        radial-gradient(560px 380px at 78% 10%, rgba(255, 200, 87, 0.10), transparent 60%),
+        linear-gradient(160deg, var(--bg-2) 0%, var(--bg) 62%);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.028) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.028) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at 50% 40%, #000 20%, transparent 78%);
+    }
+    main {
+      position: relative;
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: clamp(28px, 6vw, 72px) clamp(20px, 5vw, 40px) 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      gap: clamp(28px, 5vw, 60px);
+      align-items: center;
+      min-height: 100dvh;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin: 0 0 18px;
+      color: var(--gold);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 9px; height: 9px;
+      background: var(--gold);
+      transform: rotate(45deg);
+      box-shadow: 0 0 18px rgba(255, 200, 87, 0.8);
+    }
+    h1 {
+      margin: 0;
+      font-family: "Arial Black", "Arial Bold", Impact, ui-sans-serif, system-ui, sans-serif;
+      font-weight: 900;
+      font-size: clamp(3.1rem, 9vw, 6.4rem);
+      line-height: 0.9;
+      letter-spacing: 0.02em;
+      text-shadow: 0 6px 0 rgba(0, 0, 0, 0.22);
+    }
+    h1 .accent { color: var(--gold); }
+    .tagline {
+      margin: 22px 0 0;
+      max-width: 34ch;
+      font-size: clamp(1.25rem, 2.4vw, 1.7rem);
+      font-weight: 650;
+      line-height: 1.25;
+      color: var(--ink);
+    }
+    .lede {
+      margin: 16px 0 0;
+      max-width: 52ch;
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+    .chips li {
+      padding: 6px 12px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      color: #e9e2f7;
+      font-size: 0.83rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin: 28px 0 0;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-weight: 750;
+      font-size: 0.98rem;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: transform 120ms ease, background 120ms ease, border-color 120ms ease;
+    }
+    .btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(180deg, #ffd978, var(--gold));
+      color: var(--gold-ink);
+      box-shadow: 0 6px 0 #a56b10, 0 14px 28px rgba(0, 0, 0, 0.32);
+    }
+    .btn-primary:hover { background: linear-gradient(180deg, #ffe398, #ffd166); }
+    .btn-primary:active { transform: translateY(2px); box-shadow: 0 4px 0 #a56b10; }
+    .btn-ghost {
+      border-color: var(--line);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+    }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255,255,255,0.24); }
+    .status {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 24px 0 0;
+      color: #d9d0ef;
+      font-size: 0.9rem;
+    }
+    .status-dot {
+      flex: none;
+      width: 9px; height: 9px;
+      margin-top: 6px;
+      border-radius: 50%;
+      background: var(--teal);
+      box-shadow: 0 0 0 4px rgba(55, 214, 201, 0.16);
+    }
+    .stage {
+      position: relative;
+      padding: 18px 18px 16px;
+      border-radius: 24px;
+      border: 1px solid var(--line);
+      background:
+        radial-gradient(80% 70% at 50% 15%, rgba(255,255,255,0.08), transparent 65%),
+        linear-gradient(180deg, rgba(255,255,255,0.065), rgba(255,255,255,0.025));
+      box-shadow: 0 26px 60px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255,255,255,0.10);
+      overflow: hidden;
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: #d8cff0;
+    }
+    .hud .core { color: var(--gold); }
+    .board-wrap {
+      padding: 6px 4px 2px;
+      border-radius: 16px;
+      background: radial-gradient(70% 65% at 50% 55%, rgba(22, 15, 48, 0.85), rgba(9, 7, 22, 0.65));
+      border: 1px solid rgba(255,255,255,0.07);
+    }
+    svg.board {
+      display: block;
+      width: 100%;
+      height: auto;
+      filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.35));
+    }
+    .stage-foot {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 14px;
+      padding: 12px 6px 2px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+    .stage-foot strong { color: #f3ecff; font-weight: 700; }
+    footer {
+      position: relative;
+      width: min(1120px, 100%);
+      margin: 0 auto;
+      padding: 0 clamp(20px, 5vw, 40px) 28px;
+      color: #9f94bd;
+      font-size: 0.8rem;
+    }
+    footer a { color: #cfc4e8; text-underline-offset: 3px; }
+    footer a:hover { color: var(--ink); }
+    @media (max-width: 880px) {
+      main { grid-template-columns: 1fr; align-items: start; min-height: 0; padding-top: 36px; }
+      .stage { order: 2; }
+      .copy { order: 1; }
+      .tagline { max-width: 28ch; }
+      footer { padding-top: 0; }
+    }
+    @media (max-width: 460px) {
+      .actions .btn { flex: 1 1 100%; }
+      .stage { padding: 12px; border-radius: 20px; }
+      .hud { font-size: 0.68rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="copy" aria-labelledby="title">
+      <p class="eyebrow">Mode777 · In development</p>
+      <h1 id="title">WIZ<span class="accent">BREACH</span></h1>
+      <p class="tagline">Three pocket wizards. One tiny ward. Kick everything into everything else.</p>
+      <p class="lede">
+        A super-reduced isometric tactics puzzle for your phone browser. Read every enemy intent, then
+        Bolt, Gale, Swap, and Ward your way through a 5×5 diorama. Zero RNG, free Undo, three-minute clears.
+      </p>
+      <ul class="chips" aria-label="Game features">
+        <li>5×5 board</li>
+        <li>2–3 turn puzzles</li>
+        <li>No dice, no surprises</li>
+        <li>One thumb</li>
+      </ul>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/mode777/wizbreach/blob/main/docs/gdd.md">Read the GDD</a>
+        <a class="btn btn-ghost" href="https://github.com/mode777/wizbreach">Source on GitHub</a>
+      </div>
+      <p class="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span><strong>Design locked.</strong> The playable browser build is in progress and will be published on this page.</span>
+      </p>
+    </section>
+
+    <section class="stage" aria-label="WIZBREACH preview board">
+      <div class="hud">
+        <span>L3 · Hold the Gate</span>
+        <span class="core">Ward Core · 4/4</span>
+      </div>
+      <div class="board-wrap">
+                <svg class="board" viewBox="0 0 560 330" role="img" aria-label="A tiny isometric 5 by 5 battle board with three wizards defending a glowing Ward Core from Breachlings">
+          <defs>
+            <linearGradient id="coreGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset="1" stop-color="#ffab2e"/></linearGradient>
+            <radialGradient id="floorGlow" cx="50%" cy="55%" r="55%"><stop offset="0" stop-color="#7d5cff" stop-opacity="0.35"/><stop offset="1" stop-color="#7d5cff" stop-opacity="0"/></radialGradient>
+          </defs>
+          <ellipse cx="280" cy="180" rx="260" ry="140" fill="url(#floorGlow)"/>
+          <g><polygon points="280.0,37.5 329.0,62.0 280.0,86.5 231.0,62.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="228.0,63.5 277.0,88.0 228.0,112.5 179.0,88.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="332.0,63.5 381.0,88.0 332.0,112.5 283.0,88.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="176.0,89.5 225.0,114.0 176.0,138.5 127.0,114.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="280.0,89.5 329.0,114.0 280.0,138.5 231.0,114.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="384.0,89.5 433.0,114.0 384.0,138.5 335.0,114.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="124.0,115.5 173.0,140.0 124.0,164.5 75.0,140.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="228.0,115.5 277.0,140.0 228.0,164.5 179.0,140.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="332.0,115.5 381.0,140.0 332.0,164.5 283.0,140.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="436.0,115.5 485.0,140.0 436.0,164.5 387.0,140.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="72.0,141.5 121.0,166.0 72.0,190.5 23.0,166.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="176.0,141.5 225.0,166.0 176.0,190.5 127.0,166.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="280.0,141.5 329.0,166.0 280.0,190.5 231.0,166.0" fill="#2a1650" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="280.0,145.0 322.0,166.0 280.0,187.0 238.0,166.0" fill="#120b2e" stroke="#b07cff" stroke-width="2"/><ellipse cx="280" cy="166" rx="18" ry="9" fill="none" stroke="#d0b0ff" stroke-width="2" opacity="0.8"/><ellipse cx="280" cy="166" rx="8" ry="4" fill="#0a0620" opacity="0.9"/><polygon points="384.0,141.5 433.0,166.0 384.0,190.5 335.0,166.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="488.0,141.5 537.0,166.0 488.0,190.5 439.0,166.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="124.0,167.5 173.0,192.0 124.0,216.5 75.0,192.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="228.0,167.5 277.0,192.0 228.0,216.5 179.0,192.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="332.0,167.5 381.0,192.0 332.0,216.5 283.0,192.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="436.0,167.5 485.0,192.0 436.0,216.5 387.0,192.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="176.0,193.5 225.0,218.0 176.0,242.5 127.0,218.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="280.0,193.5 329.0,218.0 280.0,242.5 231.0,218.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="384.0,193.5 433.0,218.0 384.0,242.5 335.0,218.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="228.0,219.5 277.0,244.0 228.0,268.5 179.0,244.0" fill="#e6c08f" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><ellipse cx="228" cy="246" rx="30" ry="15" fill="#ffbf47" opacity="0.25"/><rect x="218" y="210" width="20" height="38" rx="4" fill="url(#coreGrad)" stroke="#fff2c7" stroke-width="1.5"/><rect x="224" y="200" width="8" height="12" rx="3" fill="#ffe08a"/><polygon points="332.0,219.5 381.0,244.0 332.0,268.5 283.0,244.0" fill="#cfa87e" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/><polygon points="280.0,245.5 329.0,270.0 280.0,294.5 231.0,270.0" fill="#d9b58c" stroke="#7a5a3c" stroke-opacity="0.35" stroke-width="1.2"/></g>
+          <g><ellipse cx="72" cy="171" rx="12" ry="6" fill="#000" opacity="0.22"/><circle cx="72" cy="159" r="11" fill="#37d6c9" stroke="#eafffb" stroke-width="2"/><path d="M67 155 q5 -7 10 0" fill="none" stroke="#0e4c51" stroke-width="2" stroke-linecap="round"/><ellipse cx="124" cy="197" rx="12" ry="6" fill="#000" opacity="0.22"/><circle cx="124" cy="185" r="11" fill="#5ce1e6" stroke="#eafffb" stroke-width="2"/><path d="M119 181 q5 -7 10 0" fill="none" stroke="#0e4c51" stroke-width="2" stroke-linecap="round"/><ellipse cx="176" cy="223" rx="12" ry="6" fill="#000" opacity="0.22"/><circle cx="176" cy="211" r="11" fill="#8ef0d0" stroke="#eafffb" stroke-width="2"/><path d="M171 207 q5 -7 10 0" fill="none" stroke="#0e4c51" stroke-width="2" stroke-linecap="round"/><ellipse cx="280" cy="66" rx="10" ry="5" fill="#000" opacity="0.22"/><circle cx="280" cy="55" r="9" fill="#ff6b6b" stroke="#ffd9d9" stroke-width="2"/><circle cx="277" cy="53" r="1.8" fill="#2a0c15"/><circle cx="283" cy="53" r="1.8" fill="#2a0c15"/><ellipse cx="332" cy="92" rx="10" ry="5" fill="#000" opacity="0.22"/><circle cx="332" cy="81" r="9" fill="#ff6b6b" stroke="#ffd9d9" stroke-width="2"/><circle cx="329" cy="79" r="1.8" fill="#2a0c15"/><circle cx="335" cy="79" r="1.8" fill="#2a0c15"/><ellipse cx="384" cy="118" rx="10" ry="5" fill="#000" opacity="0.22"/><circle cx="384" cy="107" r="9" fill="#ff6b6b" stroke="#ffd9d9" stroke-width="2"/><circle cx="381" cy="105" r="1.8" fill="#2a0c15"/><circle cx="387" cy="105" r="1.8" fill="#2a0c15"/><ellipse cx="332" cy="197" rx="14" ry="7" fill="#000" opacity="0.22"/><ellipse cx="332" cy="184" rx="13" ry="11" fill="#ff7a7a" stroke="#ffd9d9" stroke-width="2"/><rect x="328" y="176" width="8" height="10" rx="3" fill="#ffb3a7"/><ellipse cx="436" cy="198" rx="17" ry="8" fill="#000" opacity="0.25"/><rect x="421" y="169" width="30" height="25" rx="6" fill="#e85d75" stroke="#ffd9d9" stroke-width="2"/><rect x="417" y="179" width="8" height="15" rx="3" fill="#e85d75" stroke="#ffd9d9" stroke-width="1.5"/><rect x="447" y="179" width="8" height="15" rx="3" fill="#e85d75" stroke="#ffd9d9" stroke-width="1.5"/><circle cx="431" cy="180" r="2" fill="#2a0c15"/><circle cx="441" cy="180" r="2" fill="#2a0c15"/></g>
+        </svg>
+      </div>
+      <div class="stage-foot">
+        <span><strong>Gust</strong> · Gale</span>
+        <span><strong>Slipp</strong> · Swap</span>
+        <span><strong>Bram</strong> · Ward</span>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <span>WIZBREACH design preview · <a href="https://github.com/mode777/wizbreach/blob/main/docs/gdd.md">Game Design Document</a> · <a href="https://github.com/mode777/wizbreach">Repository</a></span>
+  </footer>
+</body>
+</html>

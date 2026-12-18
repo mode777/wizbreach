@@ -29,9 +29,15 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   (`sim.py`, `levels.py`, `levels_data.py`, `verify.py`, `solver.py`).
   Reference check: `python3 tools/verify.py` from the repository root.
 - **Planned browser game:** TypeScript (strict) + Vite + PixiJS (Canvas2D
-  fallback) + PWA service worker + `localStorage`; static CDN hosting, no
-  backend. See `docs/gdd.md` §10 for the planned `src/rules/`, `src/render/`,
-  `src/ui/`, and `src/state/` modules and budgets.
+  fallback) + PWA service worker + `localStorage`; no backend. Published as a
+  static **GitHub Pages** project site at
+  **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`). The Vite
+  build must set `base` from `VITE_BASE_PATH` (exported by the Pages workflow)
+  or `'./'`. See `docs/gdd.md` §10 for the planned `src/rules/`,
+  `src/render/`, `src/ui/`, and `src/state/` modules and budgets.
+- **Pages deploy:** `.github/workflows/pages.yml` deploys the built game from
+  `dist/` when `package.json` exists; until then it stages the placeholder
+  landing page in `site/index.html`.
 - Living requirements docs live in `docs/requirements/`.
 - Architecture docs live in `docs/architecture.md`.
 - Deterministic project checks live in `scripts/factory/checks.sh` and run
@@ -39,7 +45,8 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   as the app is implemented).
 - E2E checks live in `scripts/factory/e2e.sh` and run automatically after
   checks pass.
-- Project post-merge actions live in `scripts/factory/post_merge.sh`.
+- Project post-merge actions live in `scripts/factory/post_merge.sh`; it
+  dispatches `pages.yml` so auto-merged factory PRs redeploy GitHub Pages.
 - Hook contracts are documented in `docs/factory-hooks.md`.
 
 ## Conventions and boundaries

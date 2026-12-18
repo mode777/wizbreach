@@ -33,7 +33,9 @@ requirements for the v1 vertical slice; update it when scope changes.
 - **R7 — Mobile browser constraints.** Portrait-first 360×640 baseline, fixed
   isometric board, tap/tap-again (optional drag for Gale), one-handed, static
   PWA with offline play after first load, no backend/accounts, no analytics by
-  default, zero network requests during play. Performance budgets in
+  default, zero network requests during play. Published to GitHub Pages at
+  `https://mode777.github.io/wizbreach/` (project base path `/wizbreach/`;
+  Vite `base` from `VITE_BASE_PATH` or `./`). Performance budgets in
   `../gdd.md` §10.6 apply.
 - **R8 — Accessibility and onboarding.** Tap-only path for every action, 44 px
   minimum targets, colorblind-safe shape plus color cues, reduced-motion mode,
@@ -64,6 +66,9 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
 - Done: complete GDD (`docs/gdd.md`), project context, architecture summary.
 - Done: Python reference engine and walkthrough verifier (`tools/`); all five
   reference solutions pass 3★ checks.
+- Done: public repo with GitHub Pages enabled (Actions workflow
+  `.github/workflows/pages.yml`, post-merge dispatch); placeholder landing
+  page at `https://mode777.github.io/wizbreach/` from `site/index.html`.
 - Not started: browser app implementation (`src/`), PWA, art/audio assets,
   production tests, E2E checks. `scripts/factory/checks.sh` currently runs the
   Python reference verification only.

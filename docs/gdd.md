@@ -95,7 +95,7 @@ Every level is authored to be understood in one glance and solved in a few delib
 
 - **Primary:** Mobile browsers in portrait orientation; baseline viewport **360×640 CSS px**, scaling up to tablets and desktop.
 - **Browsers:** iOS Safari 15+, Android Chrome 100+, current desktop Chrome, Edge, Firefox, Safari.
-- **Delivery:** Static PWA hosted on a CDN. Optional "Add to Home Screen." Fully offline after first load (service worker caches all assets).
+- **Delivery:** Static PWA hosted on **GitHub Pages** at https://mode777.github.io/wizbreach/ (project site; asset base `/wizbreach/`). Optional "Add to Home Screen." Fully offline after first load (service worker caches all assets).
 - **No backend:** Progress and settings live in `localStorage`. No login, no network requests during play.
 
 ### Session model
@@ -1060,7 +1060,7 @@ Actions within a turn are listed in one legal order. Actions of different wizard
 | Renderer | PixiJS (WebGL with Canvas fallback) or plain Canvas2D | 5×5 board + ~10 sprites + particles is tiny; one atlas; no 3D engine |
 | State | Immutable snapshot store (plain objects + structural clone) | Trivial Undo/Rewind and ghost preview; state size is a few hundred bytes |
 | PWA | Workbox or hand-written service worker | Precached shell + assets; offline after first visit |
-| Hosting | Static CDN (Cloudflare Pages / Netlify / S3+CloudFront) | No server runtime, no database |
+| Hosting | GitHub Pages project site (`https://mode777.github.io/wizbreach/`) via Actions | No server runtime or database; Vite `base` must be `/wizbreach/` (from `VITE_BASE_PATH`) or relative `./` |
 | Audio | Web Audio API (single context unlocked on first tap) | Precise short SFX, low latency; graceful mute |
 | Persistence | `localStorage` (`wizbreach.v1`) | Best stars, unlocks, settings, optional active attempt |
 | QA tooling | Python reference engine + verify script (this repo's `tools/`) | Machine-verifies every walkthrough and rule edge case |
@@ -1106,6 +1106,7 @@ src/
 - **No random source:** the production rules engine never imports `Math.random()`. A seeded RNG exists only in future/offline tools if a Daily Ward is added post-launch.
 - **Rendering loop:** render only on state change or active animation (no idle spin except small ambient particles, throttled to 30 fps when idle and paused when tab hidden). Hit-testing maps pointer coordinates back to the isometric grid diamond.
 - **Progressive enhancement:** if WebGL context fails, renderer falls back to Canvas2D; if audio is unavailable, game remains fully playable with visual/numeric feedback.
+- **Deployment (GitHub Pages):** `.github/workflows/pages.yml` builds the app with Node 24 and deploys the Pages artifact. `actions/configure-pages` supplies the project base path (exported as `VITE_BASE_PATH`, expected `/wizbreach/`). While no `package.json` exists, the workflow publishes the static placeholder in `site/`; once the Vite app exists, `npm run build` → `dist/` replaces it automatically. Pushes to `main` trigger the workflow, and `scripts/factory/post_merge.sh` dispatches it after factory auto-merges (whose `GITHUB_TOKEN` merges do not emit `push` workflow events).
 
 ### 10.3 Level Data Schema
 
