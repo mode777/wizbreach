@@ -1,0 +1,442 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>WIZBREACH — Gameplay HUD</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sandstone': '#C88A5B',
+        'terracotta': '#A86A42',
+        'wall-slate': '#4E5B6E',
+        'wall-cap': '#8B9BB0',
+        'rift-rim': '#8B5CF6',
+        'rift-core': '#0B0914',
+        'ward-mint': '#34D399',
+        'bolt-gold': '#FDE68A',
+        'danger-vermilion': '#EF4444',
+        'dark-primary': '#4FDBC8',
+        'dark-on-primary': '#003731',
+        'dark-primary-container': '#14B8A6',
+        'dark-on-primary-container': '#00201C',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#2A1700',
+        'dark-tertiary': '#FFB3B6',
+        'dark-on-tertiary': '#68001A',
+        'dark-tertiary-container': '#E6224B',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131028',
+        'dark-on-background': '#E5DEFF',
+        'dark-surface': '#131028',
+        'dark-surface-dim': '#0E0B22',
+        'dark-surface-bright': '#393650',
+        'dark-surface-container-lowest': '#0E0B22',
+        'dark-surface-container-low': '#1B1830',
+        'dark-surface-container': '#201D35',
+        'dark-surface-container-high': '#2A2740',
+        'dark-surface-container-highest': '#35324B',
+        'dark-on-surface': '#E5DEFF',
+        'dark-surface-variant': '#3C4947',
+        'dark-on-surface-variant': '#BBCAC6',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4947',
+        'dark-inverse-surface': '#E5DEFF',
+        'dark-inverse-on-surface': '#312D46',
+        'dark-inverse-primary': '#006B5F',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Solway"', 'sans-serif'],
+        'headline': ['"Solway"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'select-unit': '80ms',
+        'turn-transition': '150ms',
+        'overlay-enter': '200ms',
+        'end-card': '600ms',
+      },
+      transitionDelay: {
+        'select-unit': '0ms',
+        'turn-transition': '0ms',
+        'overlay-enter': '0ms',
+        'end-card': '0ms',
+      },
+      transitionTimingFunction: {
+        'select-unit': 'ease-out',
+        'turn-transition': 'ease-in-out',
+        'overlay-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'end-card': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Solway:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .safe-area-shell {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(16px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[884px] w-full flex flex-col items-center bg-dark-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="w-full max-w-[480px] min-h-[884px] flex flex-col justify-between gap-gutter-sm safe-area-shell" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- CMP-HUD-TOP: Level, Turn/Par, Core HP, Live Stars, Help & Pause -->
+      <header class="flex flex-col gap-gutter-xs">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <button type="button" aria-label="Open Rules Ledger" class="min-h-[44px] min-w-[44px] rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant inline-flex items-center justify-center transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">help</span>
+          </button>
+
+          <div class="flex flex-col items-center text-center">
+            <span class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">L3 · Hold the Gate</span>
+            <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">TURN 2 / 3 (Par 3)</span>
+          </div>
+
+          <a href="../level-select/LevelSelect.html" aria-label="Pause or return to Level Select" class="min-h-[44px] min-w-[44px] rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant inline-flex items-center justify-center transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">pause</span>
+          </a>
+        </div>
+
+        <!-- Core HP + Live Star Slots -->
+        <div class="flex items-center justify-between px-gutter-md py-gutter-xs rounded bg-dark-surface-container border border-dark-outline-variant">
+          <div class="flex items-center gap-gutter-sm" aria-label="Core health: 4 of 4">
+            <span class="font-label text-label-sm text-dark-secondary" data-design-text-token="label-sm">CORE</span>
+            <span class="inline-flex items-center gap-gutter-xs" aria-hidden="true">
+              <span class="w-3 h-3 rounded-full bg-dark-secondary border border-bolt-gold"></span>
+              <span class="w-3 h-3 rounded-full bg-dark-secondary border border-bolt-gold"></span>
+              <span class="w-3 h-3 rounded-full bg-dark-secondary border border-bolt-gold"></span>
+              <span class="w-3 h-3 rounded-full bg-dark-secondary border border-bolt-gold"></span>
+            </span>
+            <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">4/4</span>
+          </div>
+
+          <div class="flex items-center gap-gutter-xs" aria-label="Live stars: 3 of 3 active">
+            <span class="inline-flex items-center gap-gutter-xs text-dark-secondary" aria-hidden="true">
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+              <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+            </span>
+            <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">3★</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- CMP-HUD-BOARD: Fixed 5x5 Isometric Diorama (≥92% viewport width) -->
+      <main class="relative flex flex-col items-center justify-center my-auto py-gutter-xs">
+        <div class="w-full rounded-md bg-dark-surface-container-lowest border border-dark-outline-variant p-gutter-sm relative overflow-hidden">
+          <!-- Isometric 5x5 Board SVG -->
+          <svg viewBox="0 0 360 250" class="w-full h-auto block select-none" role="img" aria-label="5 by 5 isometric tactical board. Gust is selected with blue legal move tiles. Bram&#39;s Ward blocks Spitter S1. Brute B1 intends to move to C2.">
+            <defs>
+              <radialGradient id="voidGlow" cx="50%" cy="50%" r="60%">
+                <stop offset="0%" stop-color="#2A2740" stop-opacity="0.7"></stop>
+                <stop offset="100%" stop-color="#0E0B22" stop-opacity="0"></stop>
+              </radialGradient>
+              <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#FEF3C7"></stop>
+                <stop offset="55%" stop-color="#F59E0B"></stop>
+                <stop offset="100%" stop-color="#B45309"></stop>
+              </radialGradient>
+            </defs>
+
+            <rect width="360" height="250" fill="url(#voidGlow)"></rect>
+
+            <!-- Board Isometric Grid (5x5 diamonds centered at 180,126; tile half-width 32, half-height 16) -->
+            <g id="iso-board" transform="translate(180, 38)">
+              <!-- Row 0 -->
+              <polygon points="0,0 32,16 0,32 -32,16" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="32,16 64,32 32,48 0,32" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <!-- Core Tile (0,2) -->
+              <polygon points="64,32 96,48 64,64 32,48" fill="#C88A5B" stroke="#FBBF24" stroke-width="1.5"></polygon>
+              <polygon points="96,48 128,64 96,80 64,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="128,64 160,80 128,96 96,80" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+
+              <!-- Row 1 -->
+              <polygon points="-32,16 0,32 -32,48 -64,32" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <!-- Legal Move Highlight (1,1) -->
+              <polygon points="0,32 32,48 0,64 -32,48" fill="#14B8A6" fill-opacity="0.35" stroke="#4FDBC8" stroke-width="2"></polygon>
+              <polygon points="32,48 64,64 32,80 0,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <!-- Rift Tile (1,3) -->
+              <polygon points="64,64 96,80 64,96 32,80" fill="#0B0914" stroke="#8B5CF6" stroke-width="2"></polygon>
+              <ellipse cx="64" cy="80" rx="14" ry="7" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-dasharray="4 3"></ellipse>
+              <polygon points="96,80 128,96 96,112 64,96" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+
+              <!-- Row 2 -->
+              <polygon points="-64,32 -32,48 -64,64 -96,48" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <!-- Legal Move Highlight (2,1) -->
+              <polygon points="-32,48 0,64 -32,80 -64,64" fill="#14B8A6" fill-opacity="0.35" stroke="#4FDBC8" stroke-width="2"></polygon>
+              <!-- Selected Gust Tile (2,2) -->
+              <polygon points="0,64 32,80 0,96 -32,80" fill="#4FDBC8" fill-opacity="0.25" stroke="#4FDBC8" stroke-width="2.2"></polygon>
+              <!-- Legal Move Highlight (2,3) -->
+              <polygon points="32,80 64,96 32,112 0,96" fill="#14B8A6" fill-opacity="0.35" stroke="#4FDBC8" stroke-width="2"></polygon>
+              <polygon points="64,96 96,112 64,128 32,112" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+
+              <!-- Row 3 -->
+              <polygon points="-96,48 -64,64 -96,80 -128,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="-64,64 -32,80 -64,96 -96,80" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <!-- Legal Move Highlight (3,2) -->
+              <polygon points="-32,80 0,96 -32,112 -64,96" fill="#14B8A6" fill-opacity="0.35" stroke="#4FDBC8" stroke-width="2"></polygon>
+              <polygon points="0,96 32,112 0,128 -32,112" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="32,112 64,128 32,144 0,128" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+
+              <!-- Row 4 -->
+              <polygon points="-128,64 -96,80 -128,96 -160,80" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="-96,80 -64,96 -96,112 -128,96" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="-64,96 -32,112 -64,128 -96,112" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="-32,112 0,128 -32,144 -64,128" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+              <polygon points="0,128 32,144 0,160 -32,144" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+
+              <!-- Permanent Wall at (1,0) -->
+              <g transform="translate(-32, 32)">
+                <polygon points="0,-18 22,-7 0,4 -22,-7" fill="#8B9BB0" stroke="#334155" stroke-width="1.2"></polygon>
+                <polygon points="-22,-7 0,4 0,18 -22,7" fill="#4E5B6E" stroke="#334155" stroke-width="1.2"></polygon>
+                <polygon points="22,-7 0,4 0,18 22,7" fill="#3B4758" stroke="#334155" stroke-width="1.2"></polygon>
+              </g>
+
+              <!-- Core Pillar at (0,2) -->
+              <g transform="translate(64, 48)">
+                <polygon points="0,-28 16,-20 0,-12 -16,-20" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1.5"></polygon>
+                <polygon points="-16,-20 0,-12 0,6 -16,-2" fill="#F59E0B" stroke="#92400E" stroke-width="1.2"></polygon>
+                <polygon points="16,-20 0,-12 0,6 16,-2" fill="#D97706" stroke="#92400E" stroke-width="1.2"></polygon>
+                <circle cx="0" cy="-20" r="5" fill="url(#coreGlow)"></circle>
+              </g>
+
+              <!-- Bram's Ward (translucent mint glass bricks) at (1,2) blocking Spitter LOS -->
+              <g transform="translate(32, 64)">
+                <polygon points="0,-16 20,-6 0,4 -20,-6" fill="#34D399" fill-opacity="0.7" stroke="#A7F3D0" stroke-width="1.4"></polygon>
+                <polygon points="-20,-6 0,4 0,16 -20,6" fill="#10B981" fill-opacity="0.55" stroke="#A7F3D0" stroke-width="1.2"></polygon>
+                <polygon points="20,-6 0,4 0,16 20,6" fill="#059669" fill-opacity="0.65" stroke="#A7F3D0" stroke-width="1.2"></polygon>
+              </g>
+
+              <!-- Spitter (S1) at (3,4) with blocked teal LOS line to Ward -->
+              <line x1="32" y1="126" x2="32" y2="74" stroke="#4FDBC8" stroke-width="2" stroke-dasharray="4 3"></line>
+              <g transform="translate(32, 126)">
+                <circle cx="0" cy="-8" r="11" fill="#E11D48" stroke="#FFFBEB" stroke-width="1.5"></circle>
+                <rect x="-4" y="-18" width="8" height="7" rx="2" fill="#FB7185" stroke="#FFFBEB" stroke-width="1.2"></rect>
+                <circle cx="-3" cy="-9" r="2" fill="#FFFBEB"></circle>
+                <circle cx="3" cy="-9" r="2" fill="#FFFBEB"></circle>
+                <!-- Blocked shield badge -->
+                <rect x="12" y="-22" width="18" height="14" rx="3" fill="#0E0B22" stroke="#4FDBC8" stroke-width="1.2"></rect>
+                <text x="21" y="-12" text-anchor="middle" fill="#4FDBC8" font-size="9" font-family="Source Code Pro" font-weight="700">S1</text>
+              </g>
+
+              <!-- Gust (Selected Wizard, 6px lift + teal glow) at (2,2) -->
+              <g transform="translate(0, 74)">
+                <ellipse cx="0" cy="8" rx="16" ry="8" fill="#4FDBC8" fill-opacity="0.35" stroke="#4FDBC8" stroke-width="1.5"></ellipse>
+                <path d="M-12,2 L-8,-18 L8,-18 L12,2 Z" fill="#14B8A6" stroke="#B4FFF1" stroke-width="1.5"></path>
+                <circle cx="0" cy="-22" r="8" fill="#2DD4BF" stroke="#B4FFF1" stroke-width="1.5"></circle>
+                <rect x="10" y="-22" width="4" height="24" rx="1" fill="#D97706"></rect>
+              </g>
+
+              <!-- Slipp at (3,1) -->
+              <g transform="translate(-64, 80)">
+                <path d="M-7,2 L-5,-17 L5,-17 L7,2 Z" fill="#0D9488" stroke="#71F8E4" stroke-width="1.3"></path>
+                <circle cx="0" cy="-21" r="6.5" fill="#14B8A6" stroke="#71F8E4" stroke-width="1.3"></circle>
+                <path d="M-6,-14 L6,-10" stroke="#F59E0B" stroke-width="2.5" stroke-linecap="round"></path>
+              </g>
+
+              <!-- Bram at (4,2) -->
+              <g transform="translate(-64, 112)">
+                <rect x="-11" y="-16" width="22" height="17" rx="3" fill="#0F766E" stroke="#71F8E4" stroke-width="1.3"></rect>
+                <circle cx="0" cy="-19" r="6.5" fill="#14B8A6" stroke="#71F8E4" stroke-width="1.3"></circle>
+                <rect x="-15" y="-12" width="6" height="12" rx="1" fill="#D97706"></rect>
+              </g>
+
+              <!-- Brute (B1) at (2,4) with MOVE intent chevron -->
+              <g transform="translate(64, 112)">
+                <rect x="-14" y="-22" width="28" height="22" rx="4" fill="#BE123C" stroke="#FFFBEB" stroke-width="1.5"></rect>
+                <rect x="-7" y="-28" width="14" height="8" rx="2" fill="#E11D48" stroke="#FFFBEB" stroke-width="1.2"></rect>
+                <circle cx="-3" cy="-24" r="1.5" fill="#FFFBEB"></circle>
+                <circle cx="3" cy="-24" r="1.5" fill="#FFFBEB"></circle>
+                <!-- 4 HP pips -->
+                <circle cx="-9" cy="6" r="2" fill="#FB7185"></circle>
+                <circle cx="-3" cy="6" r="2" fill="#FB7185"></circle>
+                <circle cx="3" cy="6" r="2" fill="#FB7185"></circle>
+                <circle cx="9" cy="6" r="2" fill="#FB7185"></circle>
+                <!-- Move intent arrow -->
+                <path d="M0,-33 L0,-44 M-5,-39 L0,-44 L5,-39" stroke="#EF4444" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path>
+              </g>
+            </g>
+          </svg>
+
+          <!-- CMP-HUD-QUIP: One-line municipal fantasy quip (<70 chars) -->
+          <div id="hud-quip" class="mt-gutter-xs px-gutter-md py-gutter-xs rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-between gap-gutter-sm">
+            <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">
+              “Bram&#39;s Ward holds the lane—for one turn, anyway.”
+            </p>
+            <button type="button" onclick="document.getElementById(&#39;hud-quip&#39;).hidden = true;" aria-label="Dismiss quip" class="min-h-[32px] min-w-[32px] rounded text-dark-outline hover:text-dark-on-surface inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Bottom 25% One-Handed Controls -->
+      <section aria-label="Squad, spells, and turn controls" class="flex flex-col gap-gutter-sm">
+
+        <!-- CMP-HUD-SQUAD: Current Squad Strip -->
+        <div class="grid grid-cols-3 gap-gutter-sm" role="group" aria-label="Wizard squad">
+          <button data-wizard="gust" data-component-id="chip-filter-selected" data-component-type="chip" data-component-variant="filter" aria-pressed="true" type="button" class="wizard-chip min-h-[44px] px-gutter-sm py-gutter-xs rounded bg-dark-primary-container/20 border-2 border-dark-primary text-dark-primary font-label text-label-lg inline-flex items-center justify-between gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <span data-design-text-token="label-lg">Gust</span>
+            <span class="font-mono text-mono-md" data-design-text-token="mono-md">●●</span>
+          </button>
+
+          <button data-wizard="slipp" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="wizard-chip min-h-[44px] px-gutter-sm py-gutter-xs rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-label text-label-lg inline-flex items-center justify-between gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span data-design-text-token="label-lg">Slipp</span>
+            <span class="font-mono text-mono-md text-dark-on-surface-variant" data-design-text-token="mono-md">●●</span>
+          </button>
+
+          <button data-wizard="bram" data-component-id="chip-filter" data-component-type="chip" data-component-variant="filter" aria-pressed="false" type="button" class="wizard-chip min-h-[44px] px-gutter-sm py-gutter-xs rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-label text-label-lg inline-flex items-center justify-between gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span data-design-text-token="label-lg">Bram</span>
+            <span class="font-mono text-mono-md text-dark-on-surface-variant" data-design-text-token="mono-md">●○</span>
+          </button>
+        </div>
+
+        <!-- CMP-HUD-SPELLS: Selected Wizard's Bolt + Signature -->
+        <div class="grid grid-cols-2 gap-gutter-sm" role="group" aria-label="Selected wizard spells">
+          <button type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="spell-card min-h-[44px] rounded bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col gap-gutter-xs text-left transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high hover:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <div class="flex items-center justify-between w-full">
+              <span class="font-label text-label-lg text-dark-on-surface" data-design-text-token="label-lg">Bolt</span>
+              <span class="font-mono text-mono-md text-dark-on-surface-variant" data-design-text-token="mono-md">≤3</span>
+            </div>
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">1 dmg, no push</span>
+          </button>
+
+          <button id="sig-spell-card" type="button" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="spell-card min-h-[44px] rounded bg-dark-surface-container-high border-2 border-dark-primary p-gutter-sm flex flex-col gap-gutter-xs text-left transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <div class="flex items-center justify-between w-full">
+              <span id="sig-spell-name" class="font-label text-label-lg text-dark-primary" data-design-text-token="label-lg">Gale</span>
+              <span class="font-mono text-mono-md text-dark-primary" data-design-text-token="mono-md">≤3</span>
+            </div>
+            <span id="sig-spell-desc" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Push P=2 (Brute P=1)</span>
+          </button>
+        </div>
+
+        <!-- CMP-TGT-PREVIEW: Expandable Enemy-Phase Preview Drawer -->
+        <div id="preview-drawer" hidden class="rounded bg-dark-surface-container border border-dark-outline-variant p-gutter-sm flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between border-b border-dark-outline-variant pb-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface" data-design-text-token="label-sm">ENEMY PHASE ORDER</span>
+            <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">Total: Core −0</span>
+          </div>
+          <ol class="flex flex-col gap-gutter-xs font-mono text-mono-md text-dark-on-surface-variant tabular-nums">
+            <li data-design-text-token="mono-md">1. B1  MOVE → C2</li>
+            <li data-design-text-token="mono-md">2. S1  BLOCKED (Ward)</li>
+          </ol>
+        </div>
+
+        <!-- CMP-HUD-BOTTOM: Undo, Rewind, Preview Handle + Full-Width End Turn -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">undo</span>
+              <span data-design-text-token="label-lg">Undo</span>
+            </button>
+
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high text-dark-on-surface border border-dark-outline-variant font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="tabular-nums" data-design-text-token="label-lg">Rewind (2)</span>
+            </button>
+
+            <button id="btn-preview-toggle" data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" aria-expanded="false" aria-controls="preview-drawer" class="min-h-[44px] ml-auto px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant font-label text-label-sm inline-flex items-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span data-design-text-token="label-sm">Preview (2)</span>
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">expand_less</span>
+            </button>
+          </div>
+
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="min-h-[44px] w-full px-gutter-lg py-gutter-sm rounded bg-dark-primary text-dark-on-primary font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <span class="tabular-nums" data-design-text-token="label-lg">End Turn · Core −0 (Safe)</span>
+          </button>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var sigSpells = {
+        gust: { name: 'Gale', desc: 'Push P=2 (Brute P=1)' },
+        slipp: { name: 'Swap', desc: 'Exchange tiles, no dmg' },
+        bram: { name: 'Ward', desc: '1-turn wall; blocks LOS' }
+      };
+      var chips = document.querySelectorAll('.wizard-chip');
+      chips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var wiz = chip.getAttribute('data-wizard');
+          chips.forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.className = 'wizard-chip min-h-[44px] px-gutter-sm py-gutter-xs rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface font-label text-label-lg inline-flex items-center justify-between gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary';
+          });
+          chip.setAttribute('aria-pressed', 'true');
+          chip.className = 'wizard-chip min-h-[44px] px-gutter-sm py-gutter-xs rounded bg-dark-primary-container/20 border-2 border-dark-primary text-dark-primary font-label text-label-lg inline-flex items-center justify-between gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary';
+          document.getElementById('sig-spell-name').textContent = sigSpells[wiz].name;
+          document.getElementById('sig-spell-desc').textContent = sigSpells[wiz].desc;
+        });
+      });
+
+      var toggleBtn = document.getElementById('btn-preview-toggle');
+      var drawer = document.getElementById('preview-drawer');
+      toggleBtn.addEventListener('click', function () {
+        var isHidden = drawer.hidden;
+        drawer.hidden = !isHidden;
+        toggleBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+      });
+    })();
+  </script>
+
+
+</body></html>

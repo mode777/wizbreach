@@ -3,6 +3,11 @@
 **Status:** Design companion to [`gdd.md`](./gdd.md) · v1 vertical slice  
 **Format:** Text-only Markdown; no image assets.
 
+**Reference material (non-normative):** The Stitch UX mockups in
+[`reference/stitch-ux/`](./reference/stitch-ux/) are illustrative reference only;
+[`gdd.md`](./gdd.md) remains the normative source of truth for all rules, levels,
+controls, scope, and technical contracts.
+
 This document is a UX specification for the WIZBREACH vertical slice. The
 normative source for rules, levels, controls, art direction, scope, and technical
 contracts is [`docs/gdd.md`](./gdd.md). Where this document describes a visual

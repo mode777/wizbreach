@@ -1,0 +1,301 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>WIZBREACH — Level Select</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sandstone': '#C88A5B',
+        'terracotta': '#A86A42',
+        'wall-slate': '#4E5B6E',
+        'wall-cap': '#8B9BB0',
+        'rift-rim': '#8B5CF6',
+        'rift-core': '#0B0914',
+        'ward-mint': '#34D399',
+        'bolt-gold': '#FDE68A',
+        'danger-vermilion': '#EF4444',
+        'dark-primary': '#4FDBC8',
+        'dark-on-primary': '#003731',
+        'dark-primary-container': '#14B8A6',
+        'dark-on-primary-container': '#00201C',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#2A1700',
+        'dark-tertiary': '#FFB3B6',
+        'dark-on-tertiary': '#68001A',
+        'dark-tertiary-container': '#E6224B',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131028',
+        'dark-on-background': '#E5DEFF',
+        'dark-surface': '#131028',
+        'dark-surface-dim': '#0E0B22',
+        'dark-surface-bright': '#393650',
+        'dark-surface-container-lowest': '#0E0B22',
+        'dark-surface-container-low': '#1B1830',
+        'dark-surface-container': '#201D35',
+        'dark-surface-container-high': '#2A2740',
+        'dark-surface-container-highest': '#35324B',
+        'dark-on-surface': '#E5DEFF',
+        'dark-surface-variant': '#3C4947',
+        'dark-on-surface-variant': '#BBCAC6',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4947',
+        'dark-inverse-surface': '#E5DEFF',
+        'dark-inverse-on-surface': '#312D46',
+        'dark-inverse-primary': '#006B5F',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Solway"', 'sans-serif'],
+        'headline': ['"Solway"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'select-unit': '80ms',
+        'turn-transition': '150ms',
+        'overlay-enter': '200ms',
+        'end-card': '600ms',
+      },
+      transitionDelay: {
+        'select-unit': '0ms',
+        'turn-transition': '0ms',
+        'overlay-enter': '0ms',
+        'end-card': '0ms',
+      },
+      transitionTimingFunction: {
+        'select-unit': 'ease-out',
+        'turn-transition': 'ease-in-out',
+        'overlay-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'end-card': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Solway:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .safe-area-shell {
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[884px] w-full flex flex-col items-center bg-dark-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="w-full max-w-[480px] min-h-[884px] flex flex-col gap-gutter-lg safe-area-shell" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- Top Utility Bar -->
+      <header class="flex items-center justify-between gap-gutter-sm">
+        <button id="btn-help" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open Rules Ledger" class="min-h-[44px] min-w-[44px] rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant inline-flex items-center justify-center transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary active:scale-[0.96]">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">help</span>
+        </button>
+
+        <div class="flex items-center gap-gutter-sm">
+          <span data-component-id="chip-with-icon" data-component-type="chip" data-component-variant="with-icon" class="min-h-[44px] px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-secondary font-label text-label-sm inline-flex items-center gap-gutter-xs" aria-label="Total stars earned: 8 of 15">
+            <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+            <span class="font-mono text-mono-md tabular-nums" data-design-text-token="mono-md">8 / 15</span>
+          </span>
+
+          <button id="btn-settings" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open Settings" class="min-h-[44px] min-w-[44px] rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant inline-flex items-center justify-center transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary active:scale-[0.96]">
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Title & Municipal Subhead -->
+      <section aria-labelledby="ls-title" class="flex flex-col gap-gutter-xs">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h1 id="ls-title" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile md:text-display-lg text-dark-on-surface">WIZBREACH</h1>
+          <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">LEVEL SELECT</span>
+        </div>
+        <p class="font-body text-body-md text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Seal all five ward breaches. Rewinds never deduct stars.
+        </p>
+      </section>
+
+      <!-- Five Diorama Level Nodes -->
+      <main class="flex-1 flex flex-col gap-gutter-md" aria-label="Level nodes">
+
+        <!-- L1: First Spark (3/3 stars) -->
+        <a href="../gameplay-hud/GameplayHud.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-label="Level 1 First Spark, 3 of 3 stars, Par 2, Bolt, Gale, collisions" class="w-full min-h-[44px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high hover:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant" data-design-text-token="mono-md">L1</span>
+              <h2 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">First Spark</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">Par 2</span>
+              <span class="inline-flex items-center gap-gutter-xs text-dark-secondary" aria-hidden="true">
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+              </span>
+              <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">3/3</span>
+            </div>
+          </header>
+          <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Bolt · Gale · collisions</p>
+        </a>
+
+        <!-- L2: Trading Places (3/3 stars) -->
+        <a href="../gameplay-hud/GameplayHud.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-label="Level 2 Trading Places, 3 of 3 stars, Par 2, Swap, Spitter LOS, Rifts" class="w-full min-h-[44px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high hover:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant" data-design-text-token="mono-md">L2</span>
+              <h2 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Trading Places</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">Par 2</span>
+              <span class="inline-flex items-center gap-gutter-xs text-dark-secondary" aria-hidden="true">
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px]" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+              </span>
+              <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">3/3</span>
+            </div>
+          </header>
+          <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Swap · Spitter LOS · Rifts</p>
+        </a>
+
+        <!-- L3: Hold the Gate (2/3 stars) -->
+        <a href="../gameplay-hud/GameplayHud.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-label="Level 3 Hold the Gate, 2 of 3 stars, Par 3, Ward shield, Brute Heavy" class="w-full min-h-[44px] rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high hover:border-dark-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant" data-design-text-token="mono-md">L3</span>
+              <h2 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Hold the Gate</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">Par 3</span>
+              <span class="inline-flex items-center gap-gutter-xs" aria-hidden="true">
+                <span class="material-symbols-outlined text-[16px] text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px] text-dark-secondary" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+                <span class="material-symbols-outlined text-[16px] text-dark-outline">star</span>
+              </span>
+              <span class="font-mono text-mono-md text-dark-secondary tabular-nums" data-design-text-token="mono-md">2/3</span>
+            </div>
+          </header>
+          <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Ward shield · Brute Heavy</p>
+        </a>
+
+        <!-- L4: Fault Line (0/3 stars, unlocked frontier) -->
+        <a href="../gameplay-hud/GameplayHud.html" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" aria-label="Level 4 Fault Line, 0 of 3 stars, unlocked, Par 3, Swap trap, Rift zone" class="w-full min-h-[44px] rounded-md bg-dark-surface-container-high border-2 border-dark-primary p-gutter-md flex flex-col gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-on-primary tabular-nums px-gutter-sm py-gutter-xs rounded-sm bg-dark-primary" data-design-text-token="mono-md">L4</span>
+              <h2 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Fault Line</h2>
+            </div>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-primary tabular-nums" data-design-text-token="mono-md">Par 3</span>
+              <span class="inline-flex items-center gap-gutter-xs text-dark-outline" aria-hidden="true">
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star</span>
+                <span class="material-symbols-outlined text-[16px]">star</span>
+              </span>
+              <span class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-md">0/3</span>
+            </div>
+          </header>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Swap trap · Rift zone</p>
+            <span class="font-label text-label-sm text-dark-primary inline-flex items-center gap-gutter-xs" data-design-text-token="label-sm">
+              Play
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+            </span>
+          </div>
+        </a>
+
+        <!-- L5: Twin Lanes (Locked) -->
+        <div role="group" aria-disabled="true" aria-label="Level 5 Twin Lanes, Locked, Clear L4 to unlock, Par 3, Two Spitter lanes, collision chains" data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full min-h-[44px] rounded-md bg-dark-surface-container-low border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs opacity-70">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm">
+              <span class="font-mono text-mono-md text-dark-outline tabular-nums px-gutter-sm py-gutter-xs rounded-sm bg-dark-surface-container-lowest border border-dark-outline-variant" data-design-text-token="mono-md">L5</span>
+              <h2 class="font-title text-title-md text-dark-on-surface-variant" data-design-text-token="title-md">Twin Lanes</h2>
+            </div>
+            <div class="flex items-center gap-gutter-xs text-dark-outline">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lock</span>
+              <span class="font-label text-label-sm" data-design-text-token="label-sm">Clear L4 to unlock</span>
+            </div>
+          </header>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <p class="font-body text-body-md text-dark-outline" data-design-text-token="body-md">Two Spitter lanes · collision chains</p>
+            <span class="font-mono text-mono-md text-dark-outline tabular-nums" data-design-text-token="mono-md">Par 3</span>
+          </div>
+        </div>
+
+      </main>
+
+      <!-- Gilded Ward Reward Status -->
+      <aside aria-label="Campaign reward status">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="w-full rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-10 h-10 rounded bg-dark-surface-container-lowest border border-dark-secondary/40 flex items-center justify-center shrink-0" aria-hidden="true">
+              <span class="material-symbols-outlined text-[20px] text-dark-secondary">shield</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Gilded Ward</h3>
+              <p class="font-body text-body-md text-dark-on-surface-variant text-balance" data-design-text-token="body-md">Earn all 15★ for gold-tinted Core &amp; trim</p>
+            </div>
+          </div>
+          <span class="font-label text-label-sm text-dark-outline shrink-0 inline-flex items-center gap-gutter-xs" data-design-text-token="label-sm">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">lock</span>
+            <span>Locked</span>
+          </span>
+        </article>
+      </aside>
+
+    </div>
+  </div>
+
+
+</body></html>

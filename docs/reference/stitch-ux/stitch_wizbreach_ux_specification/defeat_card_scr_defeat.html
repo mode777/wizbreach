@@ -1,0 +1,243 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>WIZBREACH — Defeat (Core Breached)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sandstone': '#C88A5B',
+        'terracotta': '#A86A42',
+        'wall-slate': '#4E5B6E',
+        'wall-cap': '#8B9BB0',
+        'rift-rim': '#8B5CF6',
+        'rift-core': '#0B0914',
+        'ward-mint': '#34D399',
+        'bolt-gold': '#FDE68A',
+        'danger-vermilion': '#EF4444',
+        'dark-primary': '#4FDBC8',
+        'dark-on-primary': '#003731',
+        'dark-primary-container': '#14B8A6',
+        'dark-on-primary-container': '#00201C',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#2A1700',
+        'dark-tertiary': '#FFB3B6',
+        'dark-on-tertiary': '#68001A',
+        'dark-tertiary-container': '#E6224B',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131028',
+        'dark-on-background': '#E5DEFF',
+        'dark-surface': '#131028',
+        'dark-surface-dim': '#0E0B22',
+        'dark-surface-bright': '#393650',
+        'dark-surface-container-lowest': '#0E0B22',
+        'dark-surface-container-low': '#1B1830',
+        'dark-surface-container': '#201D35',
+        'dark-surface-container-high': '#2A2740',
+        'dark-surface-container-highest': '#35324B',
+        'dark-on-surface': '#E5DEFF',
+        'dark-surface-variant': '#3C4947',
+        'dark-on-surface-variant': '#BBCAC6',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4947',
+        'dark-inverse-surface': '#E5DEFF',
+        'dark-inverse-on-surface': '#312D46',
+        'dark-inverse-primary': '#006B5F',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Solway"', 'sans-serif'],
+        'headline': ['"Solway"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'select-unit': '80ms',
+        'turn-transition': '150ms',
+        'overlay-enter': '200ms',
+        'end-card': '600ms',
+      },
+      transitionDelay: {
+        'select-unit': '0ms',
+        'turn-transition': '0ms',
+        'overlay-enter': '0ms',
+        'end-card': '0ms',
+      },
+      transitionTimingFunction: {
+        'select-unit': 'ease-out',
+        'turn-transition': 'ease-in-out',
+        'overlay-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'end-card': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Solway:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .safe-area-shell {
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[884px] w-full relative flex flex-col items-center justify-center bg-dark-background overflow-hidden" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Dimmed Board Backdrop with Dimmed Core + Dust -->
+    <div class="absolute inset-0 flex flex-col items-center justify-center opacity-35 pointer-events-none select-none" aria-hidden="true">
+      <div class="w-full max-w-[480px] px-gutter-lg">
+        <svg viewBox="0 0 360 250" class="w-full h-auto block">
+          <g transform="translate(180, 38)">
+            <polygon points="0,0 32,16 0,32 -32,16" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="32,16 64,32 32,48 0,32" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="64,32 96,48 64,64 32,48" fill="#4E5B6E" stroke="#EF4444" stroke-width="1.5"></polygon>
+            <polygon points="96,48 128,64 96,80 64,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="128,64 160,80 128,96 96,80" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="-32,16 0,32 -32,48 -64,32" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="0,32 32,48 0,64 -32,48" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="32,48 64,64 32,80 0,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="64,64 96,80 64,96 32,80" fill="#0B0914" stroke="#8B5CF6" stroke-width="2"></polygon>
+            <polygon points="96,80 128,96 96,112 64,96" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="-64,32 -32,48 -64,64 -96,48" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="-32,48 0,64 -32,80 -64,64" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="0,64 32,80 0,96 -32,80" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="32,80 64,96 32,112 0,96" fill="#A86A42" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <polygon points="64,96 96,112 64,128 32,112" fill="#C88A5B" stroke="#4E3524" stroke-width="1.2"></polygon>
+            <!-- Dimmed Core Pillar at 0 HP -->
+            <g transform="translate(64, 48)">
+              <polygon points="0,-24 16,-16 0,-8 -16,-16" fill="#8B9BB0" stroke="#4E5B6E" stroke-width="1.5"></polygon>
+              <polygon points="-16,-16 0,-8 0,6 -16,-2" fill="#4E5B6E" stroke="#334155" stroke-width="1.2"></polygon>
+              <polygon points="16,-16 0,-8 0,6 16,-2" fill="#3B4758" stroke="#334155" stroke-width="1.2"></polygon>
+              <path d="M-8,-14 L4,-4 L-2,3" stroke="#0B0914" stroke-width="2" fill="none"></path>
+            </g>
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Scrim -->
+    <div class="absolute inset-0 bg-dark-scrim/70 pointer-events-none" aria-hidden="true"></div>
+
+    <!-- Centered Portrait Overlay Container -->
+    <main class="relative z-10 w-full max-w-[480px] min-h-[884px] flex flex-col items-center justify-center safe-area-shell" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- CMP-DEF-CARD -->
+      <article role="dialog" aria-modal="true" aria-labelledby="def-title" data-component-id="card-action" data-component-type="card" data-component-variant="action" class="w-full rounded-md bg-dark-surface-container-high border border-danger-vermilion/60 p-gutter-lg flex flex-col gap-gutter-lg">
+        <!-- Header -->
+        <header class="flex flex-col items-center text-center gap-gutter-xs">
+          <div class="w-12 h-12 rounded-full bg-dark-error-container border border-danger-vermilion flex items-center justify-center text-dark-on-error-container mb-gutter-xs" aria-hidden="true">
+            <span class="material-symbols-outlined text-[24px]">gpp_bad</span>
+          </div>
+          <span class="font-mono text-mono-md text-dark-error uppercase" data-design-text-token="mono-md">L3 · Hold the Gate</span>
+          <h1 id="def-title" class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">
+            Defeat — Core Breached
+          </h1>
+          <p class="font-body text-body-md text-dark-on-surface-variant text-pretty" data-design-text-token="body-md">
+            Core integrity fell to zero during enemy phase.
+          </p>
+        </header>
+
+        <!-- CMP-DEF-STATS -->
+        <section aria-label="Defeat status" class="grid grid-cols-2 gap-gutter-sm">
+          <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">CORE</span>
+            <div class="flex items-center gap-gutter-sm">
+              <span class="inline-flex items-center gap-gutter-xs" aria-hidden="true">
+                <span class="w-2.5 h-2.5 rounded-full border border-dark-error"></span>
+                <span class="w-2.5 h-2.5 rounded-full border border-dark-error"></span>
+                <span class="w-2.5 h-2.5 rounded-full border border-dark-error"></span>
+                <span class="w-2.5 h-2.5 rounded-full border border-dark-error"></span>
+              </span>
+              <span class="font-mono text-mono-md text-dark-error tabular-nums" data-design-text-token="mono-md">0 / 4</span>
+            </div>
+          </div>
+
+          <div class="rounded bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">TURN</span>
+            <span class="font-mono text-mono-md text-dark-on-surface tabular-nums" data-design-text-token="mono-md">Turn 3 · Par 3</span>
+          </div>
+        </section>
+
+        <!-- CMP-DEF-REWIND / RETRY / LEVEL SELECT -->
+        <footer class="flex flex-col gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <a href="../gameplay-hud/GameplayHud.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" aria-label="Rewind to start of Turn 3, 1 charge remaining" class="min-h-[44px] w-full px-gutter-lg py-gutter-sm rounded bg-dark-primary text-dark-on-primary font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">history</span>
+              <span class="tabular-nums" data-design-text-token="label-lg">Rewind (1)</span>
+            </a>
+            <p class="font-body text-body-md text-dark-on-surface-variant text-center" data-design-text-token="body-md">
+              Restores start of Turn 3 · stars unaffected
+            </p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-sm pt-gutter-xs">
+            <a href="../gameplay-hud/GameplayHud.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span>
+              <span data-design-text-token="label-lg">Retry</span>
+            </a>
+
+            <a href="../level-select/LevelSelect.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="min-h-[44px] px-gutter-md py-gutter-sm rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant font-label text-label-lg inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+              <span data-design-text-token="label-lg">Level Select</span>
+            </a>
+          </div>
+        </footer>
+
+      </article>
+    </main>
+  </div>
+
+
+</body></html>

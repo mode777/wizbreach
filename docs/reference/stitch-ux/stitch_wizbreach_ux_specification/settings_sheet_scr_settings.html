@@ -1,0 +1,279 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>WIZBREACH — Settings</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'sandstone': '#C88A5B',
+        'terracotta': '#A86A42',
+        'wall-slate': '#4E5B6E',
+        'wall-cap': '#8B9BB0',
+        'rift-rim': '#8B5CF6',
+        'rift-core': '#0B0914',
+        'ward-mint': '#34D399',
+        'bolt-gold': '#FDE68A',
+        'danger-vermilion': '#EF4444',
+        'dark-primary': '#4FDBC8',
+        'dark-on-primary': '#003731',
+        'dark-primary-container': '#14B8A6',
+        'dark-on-primary-container': '#00201C',
+        'dark-secondary': '#FFB95F',
+        'dark-on-secondary': '#472A00',
+        'dark-secondary-container': '#EE9800',
+        'dark-on-secondary-container': '#2A1700',
+        'dark-tertiary': '#FFB3B6',
+        'dark-on-tertiary': '#68001A',
+        'dark-tertiary-container': '#E6224B',
+        'dark-on-tertiary-container': '#070707',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#131028',
+        'dark-on-background': '#E5DEFF',
+        'dark-surface': '#131028',
+        'dark-surface-dim': '#0E0B22',
+        'dark-surface-bright': '#393650',
+        'dark-surface-container-lowest': '#0E0B22',
+        'dark-surface-container-low': '#1B1830',
+        'dark-surface-container': '#201D35',
+        'dark-surface-container-high': '#2A2740',
+        'dark-surface-container-highest': '#35324B',
+        'dark-on-surface': '#E5DEFF',
+        'dark-surface-variant': '#3C4947',
+        'dark-on-surface-variant': '#BBCAC6',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4947',
+        'dark-inverse-surface': '#E5DEFF',
+        'dark-inverse-on-surface': '#312D46',
+        'dark-inverse-primary': '#006B5F',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Solway"', 'sans-serif'],
+        'headline': ['"Solway"', 'sans-serif'],
+        'title': ['"Lato"', 'sans-serif'],
+        'body': ['"Lato"', 'sans-serif'],
+        'label': ['"Lato"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'select-unit': '80ms',
+        'turn-transition': '150ms',
+        'overlay-enter': '200ms',
+        'end-card': '600ms',
+      },
+      transitionDelay: {
+        'select-unit': '0ms',
+        'turn-transition': '0ms',
+        'overlay-enter': '0ms',
+        'end-card': '0ms',
+      },
+      transitionTimingFunction: {
+        'select-unit': 'ease-out',
+        'turn-transition': 'ease-in-out',
+        'overlay-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'end-card': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Solway:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .safe-area-shell {
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      padding-left: max(16px, env(safe-area-inset-left));
+      padding-right: max(16px, env(safe-area-inset-right));
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased selection:bg-dark-primary selection:text-dark-on-primary">
+  <div class="min-h-[884px] w-full flex flex-col items-center bg-dark-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <div class="w-full max-w-[480px] min-h-[884px] flex flex-col gap-gutter-lg safe-area-shell" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+      <!-- CMP-SET-HEADER -->
+      <header class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="w-9 h-9 rounded bg-dark-surface-container border border-dark-outline-variant flex items-center justify-center text-dark-primary" aria-hidden="true">
+            <span class="material-symbols-outlined text-[20px]">settings</span>
+          </span>
+          <h1 class="font-headline text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">Settings</h1>
+        </div>
+
+        <a href="../level-select/LevelSelect.html" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" aria-label="Close Settings" class="min-h-[44px] min-w-[44px] rounded bg-dark-surface-container text-dark-on-surface border border-dark-outline-variant inline-flex items-center justify-center transition-colors duration-select-unit ease-select-unit hover:bg-dark-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </a>
+      </header>
+
+      <!-- Five Persisted Settings -->
+      <main class="flex-1 flex flex-col gap-gutter-sm" aria-label="Application settings">
+
+        <!-- CMP-SET-MUSIC -->
+        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="lbl-music" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Music</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Ambient ward score</span>
+          </div>
+          <button type="button" role="switch" aria-checked="true" aria-labelledby="lbl-music" data-setting="music" class="setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+            <span class="switch-text" data-design-text-token="mono-md">on</span>
+          </button>
+        </div>
+
+        <!-- CMP-SET-SFX -->
+        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="lbl-sfx" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">SFX</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Spell, collision &amp; UI audio</span>
+          </div>
+          <button type="button" role="switch" aria-checked="true" aria-labelledby="lbl-sfx" data-setting="sfx" class="setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+            <span class="switch-text" data-design-text-token="mono-md">on</span>
+          </button>
+        </div>
+
+        <!-- CMP-SET-HAPTICS -->
+        <div id="row-haptics" class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="lbl-haptics" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Haptics</span>
+            <span id="hint-haptics" class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Tactile tap &amp; Core hit pulse</span>
+          </div>
+          <button id="btn-haptics" type="button" role="switch" aria-checked="true" aria-labelledby="lbl-haptics" data-setting="haptics" class="setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">check_circle</span>
+            <span class="switch-text" data-design-text-token="mono-md">on</span>
+          </button>
+        </div>
+
+        <!-- CMP-SET-RMOTION -->
+        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="lbl-rmotion" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Reduced Motion</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Crossfades only; disables shake &amp; haptics</span>
+          </div>
+          <button id="btn-rmotion" type="button" role="switch" aria-checked="false" aria-labelledby="lbl-rmotion" data-setting="reducedMotion" class="setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+            <span class="switch-text" data-design-text-token="mono-md">off</span>
+          </button>
+        </div>
+
+        <!-- CMP-SET-LABELS -->
+        <div class="rounded-md bg-dark-surface-container border border-dark-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span id="lbl-labels" class="font-title text-title-md text-dark-on-surface" data-design-text-token="title-md">Labels</span>
+            <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Show enemy ID tags (M1, S1, B1) on board</span>
+          </div>
+          <button type="button" role="switch" aria-checked="false" aria-labelledby="lbl-labels" data-setting="labels" class="setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">radio_button_unchecked</span>
+            <span class="switch-text" data-design-text-token="mono-md">off</span>
+          </button>
+        </div>
+
+      </main>
+
+      <footer class="pt-gutter-sm">
+        <p class="font-body text-body-md text-dark-on-surface-variant text-center" data-design-text-token="body-md">
+          Preferences save automatically on this device.
+        </p>
+      </footer>
+
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var switches = document.querySelectorAll('.setting-switch');
+      var hapticsBtn = document.getElementById('btn-haptics');
+      var hapticsHint = document.getElementById('hint-haptics');
+      var rmotionBtn = document.getElementById('btn-rmotion');
+
+      function applySwitchVisual(btn, checked, disabled) {
+        btn.setAttribute('aria-checked', checked ? 'true' : 'false');
+        btn.disabled = !!disabled;
+        var icon = btn.querySelector('.material-symbols-outlined');
+        var txt = btn.querySelector('.switch-text');
+        txt.textContent = checked && !disabled ? 'on' : 'off';
+        icon.textContent = checked && !disabled ? 'check_circle' : 'radio_button_unchecked';
+        if (disabled) {
+          btn.className = 'setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-low border border-dark-outline-variant text-dark-outline font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs opacity-60 cursor-not-allowed';
+        } else if (checked) {
+          btn.className = 'setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-secondary';
+        } else {
+          btn.className = 'setting-switch min-h-[44px] min-w-[84px] px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface-variant font-mono text-mono-md inline-flex items-center justify-center gap-gutter-xs transition-colors duration-select-unit ease-select-unit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary';
+        }
+      }
+
+      function syncHaptics() {
+        var rmotionOn = rmotionBtn.getAttribute('aria-checked') === 'true';
+        var hapticsChecked = hapticsBtn.getAttribute('aria-checked') === 'true';
+        applySwitchVisual(hapticsBtn, hapticsChecked, rmotionOn);
+        hapticsHint.textContent = rmotionOn
+          ? 'Unavailable while Reduced Motion is on'
+          : 'Tactile tap & Core hit pulse';
+      }
+
+      switches.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (btn.disabled) return;
+          var next = btn.getAttribute('aria-checked') !== 'true';
+          applySwitchVisual(btn, next, false);
+          if (btn === rmotionBtn) syncHaptics();
+          try {
+            var state = {};
+            switches.forEach(function (s) {
+              state[s.getAttribute('data-setting')] = s.getAttribute('aria-checked') === 'true';
+            });
+            localStorage.setItem('wizbreach.v1.settings', JSON.stringify(state));
+          } catch (e) {}
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

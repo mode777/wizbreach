@@ -11,6 +11,7 @@ This repository is instantiated from the [`mode777/ai-factory`](https://github.c
 - **[architecture.md](./architecture.md)** — architecture summary and pointer to the GDD's technical design.
 - **[ux-concept.md](./ux-concept.md)** — text-only UX concept: GDD-derived screen inventory, 360×640 wireframes, component IDs, interactive states, accessibility notes, and traceability.
 - **[requirements/](./requirements/)** — living requirements folder for future work.
+- **[reference/stitch-ux/](./reference/stitch-ux/)** — non-normative, illustrative Stitch UX specification archive (HTML mockups and design-system notes); source: <https://stratofold.alexklingenbeck.de/apps/public/stitch_wizbreach_ux_specification.zip>. [`gdd.md`](./gdd.md) remains the normative source of truth.
 - **`../tools/`** — dependency-free Python reference rules engine used to machine-verify every walkthrough and preview.
 
 | Tool | Purpose |
