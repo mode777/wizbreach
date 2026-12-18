@@ -9,7 +9,16 @@ Follow these instructions before editing.
    rules (§5), levels and walkthroughs (§7), and technical scope (§10).
 2. Read [docs/project-context.md](docs/project-context.md) — project stack,
    conventions, commands, and boundaries.
-3. Consult [docs/architecture.md](docs/architecture.md),
+3. **For any UI, UX, visual, layout, onboarding, or asset work, you MUST read:**
+   - [docs/reference/stitch-ux/stitch_wizbreach_ux_specification/](docs/reference/stitch-ux/stitch_wizbreach_ux_specification/) — the **actual HTML mocks** for every screen (Level Select, gameplay HUD/targeting, coach marks/quips, first-time enemy card, pause, settings, rules ledger, victory, defeat, Ward Secured) and the design tokens/components in
+     [wizbreach_design_system.md](docs/reference/stitch-ux/stitch_wizbreach_ux_specification/wizbreach_design_system.md).
+   - [docs/ux-concept.md](docs/ux-concept.md) — the text UX specification,
+     component IDs, states, wireframes, and GDD traceability.
+   Implement from these mocks and design system; they are visual references, not
+   production code. The GDD remains authoritative for rules, behavior, and
+   scope; if a mock conflicts with the written UX/GDD, flag the discrepancy in
+   the issue/PR instead of silently picking one.
+4. Consult [docs/architecture.md](docs/architecture.md),
    [docs/requirements/](docs/requirements/), and
    [docs/factory-hooks.md](docs/factory-hooks.md) as relevant to the change.
 
