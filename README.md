@@ -78,3 +78,11 @@ planning, implementation, automatic review, and human-gated PR approval. Hook
 contracts and commands are documented in
 [docs/factory-hooks.md](docs/factory-hooks.md); agent roles live in
 `.opencode/agents/` and workflow definitions in `.github/workflows/`.
+
+Large outcomes use the **Epic** issue template: apply `factory:epic` (never
+`factory:<state>` labels) and comment `/factory roadmap` to generate a staged
+roadmap comment. After review, `/factory materialize` creates one unlabeled
+child issue per stage; apply `factory:intake` to a child to start its normal
+Clarifier → Planner → Builder/Reviewer → human PR flow. See the
+[ai-factory workflow docs](https://github.com/mode777/ai-factory#epics-and-staged-roadmaps)
+for the full contract.

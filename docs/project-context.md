@@ -47,6 +47,13 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   checks pass.
 - Project post-merge actions live in `scripts/factory/post_merge.sh`; it
   dispatches `pages.yml` so auto-merged factory PRs redeploy GitHub Pages.
+- Epic roadmap workflow: `.github/workflows/factory-roadmap.yml`,
+  `.opencode/agents/factory-roadmap.md`, `scripts/factory/roadmap_format.py`,
+  `roadmap_template.md`, `validate_roadmap.py`, `materialize_roadmap.py`.
+  Epics use the Epic issue template plus `factory:epic` (never state labels);
+  `/factory roadmap` posts a validated roadmap comment, `/factory materialize`
+  creates/reuses one unlabeled child issue per stage. Start a child with
+  `factory:intake`.
 - Hook contracts are documented in `docs/factory-hooks.md`.
 
 ## Conventions and boundaries

@@ -73,10 +73,11 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
   `factory:*` labels, `main` branch protection (PR + 1 approval +
   `factory/gate`, no force pushes/deletions), Actions PR creation enabled,
   `checks.sh` runs `python3 tools/verify.py`, `post_merge.sh` dispatches Pages.
-- Pending maintainer-provided secret: repository Actions secret
-  `OPENCODE_API_KEY` is not set yet. Clarifier/Planner/Builder/Reviewer/
-  Retrospective workflows require it:
-  `gh secret set OPENCODE_API_KEY --repo mode777/wizbreach`.
+- Done: `OPENCODE_API_KEY` repository Actions secret set; factory agent
+  workflows can run.
+- Done: epic/roadmap workflow layer (Epic issue template, `factory:epic` label,
+  `/factory roadmap`, `/factory materialize`, read-only Roadmap Planner,
+  idempotent child-issue materialization, normal-flow guards for epics).
 - Not started: browser app implementation (`src/`), PWA, art/audio assets,
   production tests, E2E checks. `scripts/factory/checks.sh` currently runs the
   Python reference verification only.
