@@ -32,8 +32,10 @@ if [[ -f package.json ]] && command -v node >/dev/null 2>&1; then
   fi
 fi
 
-# Add project-specific checks here, for example:
-# run python3 -m pytest
-# run cargo test
+# Project-specific checks: verify the WIZBREACH reference rules engine and
+# all five 3-star walkthroughs. Requires only Python 3.10+ (stdlib).
+if [[ -f tools/verify.py ]]; then
+  run python3 tools/verify.py
+fi
 
 exit "$status"
