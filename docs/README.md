@@ -9,6 +9,7 @@ This repository is instantiated from the [`mode777/ai-factory`](https://github.c
 - **[gdd.md](./gdd.md)** — complete Game Design Document: exact rules, UI/controls, art/audio direction, technical design, and five levels with turn-by-turn 3★ walkthroughs.
 - **[project-context.md](./project-context.md)** — project context for factory agents and contributors.
 - **[architecture.md](./architecture.md)** — architecture summary and pointer to the GDD's technical design.
+- **[ux-concept.md](./ux-concept.md)** — text-only UX concept: GDD-derived screen inventory, 360×640 wireframes, component IDs, interactive states, accessibility notes, and traceability.
 - **[requirements/](./requirements/)** — living requirements folder for future work.
 - **`../tools/`** — dependency-free Python reference rules engine used to machine-verify every walkthrough and preview.
 
