@@ -69,6 +69,14 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
 - Done: public repo with GitHub Pages enabled (Actions workflow
   `.github/workflows/pages.yml`, post-merge dispatch); placeholder landing
   page at `https://mode777.github.io/wizbreach/` from `site/index.html`.
+- Done: factory setup via `scripts/factory/setup-repo.sh --protect` — all
+  `factory:*` labels, `main` branch protection (PR + 1 approval +
+  `factory/gate`, no force pushes/deletions), Actions PR creation enabled,
+  `checks.sh` runs `python3 tools/verify.py`, `post_merge.sh` dispatches Pages.
+- Pending maintainer-provided secret: repository Actions secret
+  `OPENCODE_API_KEY` is not set yet. Clarifier/Planner/Builder/Reviewer/
+  Retrospective workflows require it:
+  `gh secret set OPENCODE_API_KEY --repo mode777/wizbreach`.
 - Not started: browser app implementation (`src/`), PWA, art/audio assets,
   production tests, E2E checks. `scripts/factory/checks.sh` currently runs the
   Python reference verification only.
