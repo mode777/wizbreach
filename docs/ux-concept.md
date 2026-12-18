@@ -143,6 +143,7 @@ or v1 non-goals beyond those implied by the GDD.
 - **Non-destructive exploration:** full state restoration on Undo/Rewind so
   assistive-tech exploration via tap is non-destructive (GDD §6.5).
 - **Enemy ID labels:** optional Labels toggle in settings (GDD §9.1, §10.4).
+- **Accessibility constraints (GDD §6.5):** no timed input, no flashing above 3 Hz, and no motion essential to understanding.
 
 ### Motion, timing, and Reduced Motion (GDD §6.3, §9.1, §9.2)
 
@@ -208,7 +209,7 @@ is a design recommendation; persistent `?` is GDD §6.4).
 ```text
 ┌──────────────────────────────────────┐ 360×640 baseline
 │ [? Help]                    [⚙ Settings] │  ← safe area top
-│ LEVEL SELECT                ★ 12 / 15 │
+│ LEVEL SELECT                ★ 10 / 15 │
 │                                      │
 │ [CMP-LS-NODE-L1] First Spark  ★★★ Par 2│
 │  Bolt · Gale · collisions            │
@@ -228,16 +229,22 @@ is a design recommendation; persistent `?` is GDD §6.4).
 └──────────────────────────────────────┘  ← safe area bottom
 ```
 
+*(The node star counts above are illustrative and sum to the header total of
+10 / 15. **Design recommendation (not normative):** showing the total-stars
+counter in the header and showing Gilded Ward locked/unlocked status on Level
+Select; GDD §8 specifies per-node 0–3 star slots, Par, hint, and lock reason,
+and §7.8/§8 specify the completion card and reward unlock.)*
+
 ### Component inventory
 
 | ID | Component | Content / behavior | Source |
 |---|---|---|---|
-| `CMP-LS-HEADER` | Header | "Level Select"; total stars `N / 15`. | §8, §7.8 |
+| `CMP-LS-HEADER` | Header | "Level Select"; design recommendation (not normative): total-stars counter `N / 15` in the header. | §8 (title); total-stars display is a design recommendation (not normative) |
 | `CMP-LS-HELP` | Help button | Persistent `?` opens Rules Ledger. | §6.4 |
 | `CMP-LS-SETTINGS` | Settings button | Opens Settings sheet. | Placement recommendation; controls §10.4 |
 | `CMP-LS-NODE-L1..L5` | Five diorama nodes | Level number/name, 0–3 filled star slots, Par, one-line mechanic hint; tap replays. | §8, §7.2 |
 | `CMP-LS-LOCK` | Locked state | Node is not playable; shows "Clear L{n−1} to unlock" (copy recommendation). | §8 |
-| `CMP-LS-REWARD` | Gilded Ward status | Locked until 15/15 stars; when earned, shows unlocked gold-tinted palette state. Cosmetic only, no gameplay power. | §7.8, §8 |
+| `CMP-LS-REWARD` | Gilded Ward status | Design recommendation (not normative): display Gilded Ward locked/unlocked status on Level Select. Locked until 15/15 stars; when earned applies the gold-tinted Core/UI-trim palette. Cosmetic only, no gameplay power. | Reward §7.8, §8; Level Select status display is a design recommendation (not normative) |
 
 **Level node reference (names/Par from GDD §7.2; hints summarize listed mechanics, wording is a design recommendation):**
 
@@ -564,7 +571,9 @@ Reduced Motion, Labels. No new settings are added. Settings persist in
 `localStorage` (`wizbreach.v1`, GDD §10.4). Music can be disabled independently
 of SFX; haptics disabled when Reduced Motion or battery-saver is on; Reduced
 Motion converts slides to crossfades and disables screen shake; `prefers-
-reduced-motion` auto-enables reduced motion (GDD §9.2, §6.5, §10.6).
+reduced-motion` auto-enables reduced motion (GDD §9.2, §6.5, §10.6). **Design
+recommendation (not normative):** the sheet's switch-row presentation and
+layout; the five fields, persistence, and behaviors above are GDD-defined.
 
 **Entry:** Settings from Pause; Level Select Settings (recommendation). **Exit:**
 Back/close to opener.
@@ -936,6 +945,9 @@ level (for L1–L4); Level Select returns to `SCR-LS`. On L5, proceed to
 └──────────────────────────────────────┘
 ```
 
+*(The share-string wireframe illustrates a 3★ result; the star glyphs reflect the
+1–3 stars actually earned.)*
+
 ### Component inventory
 
 | ID | Component | Content / behavior | Source |
@@ -943,7 +955,7 @@ level (for L1–L4); Level Select returns to `SCR-LS`. On L5, proceed to
 | `CMP-VIC-CARD` | Card container | Victory overlay over board; 600 ms wave + star stamps / Reduced Motion crossfade. | §6.3, §10.2 |
 | `CMP-VIC-STARS` | Star display | 3 star slots filled per §5.11 conditions; numeric count (`N of 3`). Always at least 1 star on victory. | §5.11 |
 | `CMP-VIC-STATS` | Stats | Turns `T` / Par; Core `HP / start HP`. Best results saved. | §5.11, §8 |
-| `CMP-VIC-SHARE-STRING` | Share string | Format per GDD §8 example: `WIZBREACH L{n} ★★★ {T} turns · Core {HP}/{max} · {R} rewinds`; no personal data. Copy via Web Share API when available, clipboard otherwise. | §8 |
+| `CMP-VIC-SHARE-STRING` | Share string | Format per GDD §8 example: `WIZBREACH L{n} {stars} {T} turns · Core {HP}/{max} · {R} rewinds`, where `{stars}` renders the earned star glyphs (1–3: `★`, `★★`, `★★★`; the GDD §8 example shows `L5 ★★★`); no personal data. Copy via Web Share API when available, clipboard otherwise. | §8 |
 | `CMP-VIC-SHARE` | Share button | Copies/shares the string; ≥44×44 px; labeled. | §8, §6.5 |
 | `CMP-VIC-REPLAY` | Replay | Replay the current level; best stars unaffected. | §8; button layout recommendation |
 | `CMP-VIC-NEXT` | Next | Loads next level (unlocked by win); for L5 the flow goes to Ward Secured. | §8, §7.8 |
@@ -1158,12 +1170,15 @@ teased or added (GDD §7.8).
   3 stars per level / 15 total; 2 Rewinds; `End Turn · Core −0 (Safe)` /
   `End Turn · Core −1` / lethal warning; five ledger tabs (Basics, Spells,
   Enemies, Stars, Controls); 44 px touch targets; one-handed bottom actions;
-  Reduced Motion; color-independent cues; 200% text reflow.
+  Reduced Motion; color-independent cues; 200% text reflow; no timed input,
+  flashing above 3 Hz, or motion essential to understanding (§6.5).
 - [x] **No new mechanics, views, or v1 non-goals:** only GDD-implied screens and
   states; no extra levels/modes, upgrades, accounts, backend, or extra content.
 - [x] **GDD-silent visual/layout details** are marked **Design recommendation
   (not normative)** (e.g., exact overlay positioning, typeface, transition
-  durations not listed in §6.3, time format, pause/settings placement).
+  durations not listed in §6.3, time format, pause/settings placement,
+  Level Select total-stars header and Gilded Ward status display, share-string
+  star glyphs reflecting earned stars).
 - [x] **Document-only change:** `docs/ux-concept.md` and this link in
   `docs/README.md`; no image assets, application code, rules data, tools, or
   factory files.
