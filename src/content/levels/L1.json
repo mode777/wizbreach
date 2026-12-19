@@ -1,0 +1,21 @@
+{
+  "id": "L1",
+  "name": "First Spark",
+  "par": 2,
+  "core": { "tile": "E1", "hp": 3 },
+  "squad": ["Gust"],
+  "wizards": { "Gust": "C1" },
+  "walls": ["A5", "E5"],
+  "rifts": [],
+  "enemies": [
+    { "id": "M1", "kind": "Mite", "tile": "D1", "hp": 1 },
+    { "id": "M2", "kind": "Mite", "tile": "B2", "hp": 1 },
+    { "id": "M3", "kind": "Mite", "tile": "B3", "hp": 1 }
+  ],
+  "walkthrough": ["B Gust M1", "E", "G Gust M2 N"],
+  "quips": {
+    "start": [
+      "Three Mites. I'll let physics handle the paperwork."
+    ]
+  }
+}

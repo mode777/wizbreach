@@ -1,0 +1,38 @@
+{
+  "id": "L5",
+  "name": "Twin Lanes",
+  "par": 3,
+  "core": { "tile": "E1", "hp": 5 },
+  "squad": ["Gust", "Slipp", "Bram"],
+  "wizards": { "Gust": "C4", "Slipp": "B2", "Bram": "D3" },
+  "walls": ["A5", "B5"],
+  "rifts": ["D5"],
+  "enemies": [
+    { "id": "S1", "kind": "Spitter", "tile": "E5", "hp": 2 },
+    { "id": "S2", "kind": "Spitter", "tile": "A1", "hp": 2 },
+    { "id": "B1", "kind": "Brute", "tile": "D2", "hp": 4 },
+    { "id": "M1", "kind": "Mite", "tile": "C2", "hp": 1 },
+    { "id": "M2", "kind": "Mite", "tile": "B4", "hp": 1 }
+  ],
+  "walkthrough": [
+    "G Gust S1 W",
+    "X Slipp S2",
+    "B Bram B1",
+    "M Gust D4",
+    "E",
+    "G Gust B1 W",
+    "B Bram B1",
+    "M Slipp C1",
+    "B Slipp B1",
+    "E",
+    "B Slipp S2",
+    "B Bram S2",
+    "G Gust M2 S"
+  ],
+  "quips": {
+    "start": [
+      "Two lanes, one wall.",
+      "We'll figure it out."
+    ]
+  }
+}
