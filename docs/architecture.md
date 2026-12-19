@@ -10,9 +10,12 @@ current repository state.
 The repository contains the design package, a dependency-free Python 3
 reference engine, the pure TypeScript rules engine under `src/rules/`, canonical
 L1–L5 level content with validation and oracle-parity tests under
-`src/content/`/`tests/content/`, and a scaffolded TypeScript + Vite browser
-shell. The shell mounts static placeholder content only; gameplay UI, Stage 4
-rendering, audio, and the PWA service worker are still deferred to later
+`src/content/`/`tests/content/`, and a TypeScript + Vite browser app whose
+Stage 4 minimal playable L1 slice is implemented with a plain Canvas2D
+isometric board, pure projection/view-model modules, a minimal state store, and
+a tap-only HUD/controller. `src/shell.ts` remains as a legacy static shell.
+Undo/Rewind/Retry, L2–L5 UI, full UX overlays/onboarding/ledger/settings,
+persistence, audio/VFX, and the PWA service worker remain deferred to later
 stages.
 
 | Area | Files | Contract |
@@ -23,8 +26,8 @@ stages.
 | Solver | `tools/solver.py` | Breadth-first turn solver used for small-squad verification (L1–L2) |
 | Browser rules engine | `src/rules/*.ts`, `tests/rules/` | Pure, immutable, DOM-free TypeScript rules core (R1 mechanics, R2 preview, R5 stars); shared enemy-phase resolver; ordered events/intents; unit, fuzz, and purity tests |
 | Level content and validation | `src/content/levels/L1.json`–`L5.json`, `src/content/*.ts`, `vite.config.ts`, `tests/content/` | Canonical GDD §10.3 JSON validated on load and at Vite build start; `M/B/G/X/W/E` action parser; level-to-state builder; TypeScript replay, golden preview, build-validation, and Python oracle-parity tests |
-| Browser shell | `index.html`, `src/main.ts`, `src/shell.ts`, `src/styles.css` | Static placeholder mount into `#app`; no gameplay calls, network requests, or `localStorage` writes |
-| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tests/` | Strict TypeScript + Vite build with content validation hook; ESLint + typescript-eslint; Vitest (jsdom for shell, node for rules/content); base-path, build-output, rules, and content tests |
+| Minimal L1 browser slice | `index.html`, `src/main.ts`, `src/styles.css`, `src/render/*`, `src/state/store.ts`, `src/ui/*`, `src/shell.ts` | Launches L1 “First Spark” directly into a tap-only Canvas2D board + HUD with no new runtime dependencies, network requests, or `localStorage`/storage calls; `shell.ts` remains as a legacy static shell |
+| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tests/` | Strict TypeScript + Vite build with content validation hook; ESLint + typescript-eslint; Vitest (jsdom for shell/game/HUD, node for rules/content/iso/view-model/controller); base-path, build-output, rules, content, render, UI, and L1 playthrough tests |
 | Project docs | `docs/README.md`, `docs/project-context.md`, `docs/requirements/` | Overview, factory context, living requirements |
 | Pages preview / deploy | `site/index.html`, `.github/workflows/pages.yml` | Workflow builds and deploys `dist/` now that `package.json` exists; `site/index.html` remains only as the legacy fallback |
 | Factory hooks | `scripts/factory/checks.sh`, `scripts/factory/e2e.sh`, `scripts/factory/post_merge.sh` | `checks.sh` auto-detects npm `test`/`lint` and runs `tools/verify.py`; `e2e.sh` skips because no `e2e` script exists yet; `post_merge.sh` dispatches Pages after auto-merge |
@@ -36,21 +39,24 @@ stages.
 
 ## Browser architecture (v1)
 
-See `docs/gdd.md` §10 for full details and budgets. The planned module layout
-is below; of these paths, `src/main.ts`, `src/shell.ts`, the pure `src/rules/`
-engine, and `src/content/` exist today. Stage 4 rendering (`src/render/`), along
-with `state/`, `ui/`, `audio/`, and `sw.ts`, remain explicitly deferred.
+See `docs/gdd.md` §10 for full details and budgets. Implemented today:
+`src/rules/`, `src/content/`, the pure isometric/view-model modules under
+`src/render/`, the Canvas2D board/unit renderers, the minimal
+`src/state/store.ts`, the `src/ui/` controller and HUD, and `src/main.ts`
+launching L1 directly. `src/shell.ts` is retained as a legacy static shell.
+Full Undo/Rewind/Retry state, `persist.ts`, audio, VFX/PixiJS polish, overlays/
+onboarding/ledger/settings, L2–L5 UI, and `sw.ts` remain deferred.
 
 ```
 src/
   rules/     pure TypeScript engine: types, geometry, push, spells, enemyPhase, engine, preview, stars
   content/   L1–L5 JSON + schema/ID validation, walkthrough parser, level-to-state builder
-  state/     immutable snapshots, undoStack, rewind charges, localStorage persistence
-  render/    fixed isometric PixiJS/Canvas2D board, sprites, VFX, reduced-motion variants (Stage 4, deferred)
-  ui/        HUD, squad chips, spell tray, overlays, rules ledger, coach marks
-  audio/     Web Audio SFX/music manager, mute, unlock-on-first-gesture
-  main.ts    bootstrap + input/render loops (currently mounts the static shell)
-  shell.ts   static placeholder shell rendered into #app
+  state/     minimal immutable store (store.ts); undoStack, rewind charges, persist.ts deferred
+  render/    iso.ts + viewModel.ts (pure), board.ts + units.ts (plain Canvas2D), theme.ts; VFX/PixiJS deferred
+  ui/        controller.ts tap state machine, hud.ts 360×640 HUD + intent list/victory; overlays/ledger/coach marks deferred
+  audio/     Web Audio SFX/music manager (deferred)
+  main.ts    composition root mounting the minimal L1 slice into #app
+  shell.ts   legacy static placeholder shell rendered into #app
   sw.ts      service-worker precache (future PWA stage)
 ```
 
@@ -78,7 +84,50 @@ src/
 - **Tests:** `tests/rules/` covers geometry/movement, push branches, every
   spell, enemy ordering/greedy/LOS, turn flow and terminal stops, star
   combinations, a fixed-seed legal-state preview-equals-resolution fuzz
-  corpus, and source purity. Stage 4 rendering is still deferred.
+  corpus, and source purity. Stage 4 minimal rendering and UI consume these
+  rules through `src/render/` and `src/ui/`.
+
+### Implemented minimal L1 gameplay slice (`src/state/`, `src/render/`, `src/ui/`, `src/main.ts`)
+
+- **State store (`src/state/store.ts`):** initializes L1 via
+  `levelToGameState(requireLevel('L1'))`, dispatches actions through the pure
+  `applyAction` reducer, exposes current state/preview/last events/subscription,
+  caches the ghost preview, and locks permanently on terminal `won`/`lost`.
+  Undo/Rewind/Retry, persistence, and `localStorage` are intentionally absent.
+- **Pure isometric geometry (`src/render/iso.ts`):** 5×5 tile center/vertex
+  projection, baseline 360 CSS px layout (336 px board = 93.3% of viewport, 67.2
+  px tiles), padded diamond hit testing with ≥44 px axes and deterministic
+  nearest-center tie-break (lower y then lower x), client/CSS-rect coordinate
+  mapping, and DPR capped at 2 with backing-store metrics.
+- **Pure view model (`src/render/viewModel.ts`):** board entities with HP pips
+  and selection, legal move tiles via `reachableTiles`, Bolt/Gale availability
+  and legal targets via read-only `applyAction` trials, spell list via
+  `spellsForWizard`, ordered intent list and End Turn label/lethal state via
+  `preview(state)`, live star slots, and victory star/stats evaluation.
+- **Plain Canvas2D renderer (`src/render/board.ts`, `src/render/units.ts`,
+  `src/render/theme.ts`):** floor/walls/Rifts/Core/Ward, distinct wizard/enemy
+  silhouettes, HP pips, selection and legal-move/target highlights using shape
+  plus color cues, intent badges/arrows, DPR-aware canvas sizing, render on
+  state/selection change only, and no PixiJS dependency.
+- **Tap controller and HUD (`src/ui/controller.ts`, `src/ui/hud.ts`):**
+  selection/targeting state machine (wizard selection and switching, legal move
+  taps, Bolt and Gale targeting/direction, cancel, End Turn, disabled-control
+  refusal, terminal locking, immediate victory) and a 360×640 portrait DOM HUD
+  (top bar, squad chip with Move/Cast pips, Bolt/Gale tray with dimmed/disabled
+  semantics and tooltips, ordered intent preview, End Turn prediction/lethal
+  styling, anchored 48×48 Gale direction buttons, accessible labels, ≥44 px
+  controls, and minimal victory/defeat card with stats).
+- **Composition root (`src/main.ts`):** mounts the L1 slice directly into
+  `#app`, measures the board width (baseline fallback), forwards canvas
+  clicks through `iso` picking to the controller, and re-renders HUD + board on
+  controller changes with no network or storage calls. `src/shell.ts` remains
+  legacy and unused by `main.ts`.
+- **Tests:** `tests/render/iso.test.ts` (T1), `tests/ui/viewModel.test.ts` (T2),
+  `tests/ui/controller.test.ts` (T3), `tests/ui/hud.test.ts` (T4),
+  `tests/game/l1-playthrough.test.ts` (T5), and
+  `tests/ui/preview-parity.test.ts` (T6) cover geometry/picking, selectors,
+  input, HUD accessibility/targets, tap-only 3★ playthrough with zero side
+  effects, and preview/End Turn parity.
 
 ### Implemented level content (`src/content/`)
 
@@ -105,8 +154,9 @@ src/
   flags).
 - **Build-time validation:** `vite.config.ts` registers `contentValidationPlugin`,
   whose `buildStart` hook calls the shared `assertCanonicalLevels` entry point,
-  so invalid level data fails `npm run build`. The shell does not import content
-  into `src/main.ts` or change mount behavior.
+  so invalid level data fails `npm run build`. The minimal L1 slice loads
+  `requireLevel('L1')` through `src/state/store.ts`; `src/shell.ts` remains
+  legacy.
 - **Tests:** `tests/content/validate.test.ts` (T1), `walkthrough.test.ts` (T2),
   `replay.test.ts` (T4–T5 golden previews and 3★ replay), and
   `build-validation.test.ts` (T7) cover validation/parsing/replay/build wiring;
@@ -117,15 +167,19 @@ src/
 
 ### Renderer decision
 
-**PixiJS is the primary renderer, with Canvas2D as the fallback.** PixiJS
-provides batched WebGL sprites, particles, and simple shader/FX support while
-keeping one compact sprite atlas for a 5×5 board and roughly ten units. The
-tradeoff is extra bundle weight and a WebGL context dependency, so the renderer
-must detect WebGL failure and fall back to a plain Canvas2D path that keeps the
-board readable and fully playable. For this scale Canvas2D alone would be
-viable; PixiJS is chosen for VFX polish and the fallback limits the risk.
-Renderer code is deferred to a later stage and `src/render/` is not implemented
-yet.
+**Stage 4 uses plain Canvas2D with zero new runtime dependencies.** A 5×5
+board with roughly ten units, HP pips, highlights, and intent badges is tiny
+enough to draw directly with Canvas2D, keeping the bundle lean and avoiding a
+WebGL context dependency. DPR is capped at 2 and the board renders only on
+state or selection changes (no idle animation loop). The board geometry lives
+in a pure `src/render/iso.ts` module (projection, padded ≥44 px picking, DPR/CSS
+conversion) and state selectors live in a pure `src/render/viewModel.ts` module,
+so the renderer stays a thin read-only consumer of rules-derived state.
+
+**PixiJS and VFX are deferred to a later polish stage.** PixiJS batched sprites,
+particles, shader FX, and screen-nudge variants can replace or augment the
+Canvas2D draw path once the gameplay slice is complete; the pure iso/view-model
+contracts are renderer-agnostic. No PixiJS dependency is added now.
 
 ### PWA decision
 
@@ -167,25 +221,29 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
   test-side Python oracle bridge under `tests/content/`). It may depend on
   `rules/` types/validators and pure geometry, but never on `state/`, `render/`,
   `ui/`, or `audio/`.
-- **`src/state/`** owns immutable snapshots, the undo stack, rewind charges, and
-  persistence. It may depend on `rules/` and `content/`; `persist.ts` is the
-  only state module allowed to touch `localStorage`.
+- **`src/state/`** currently owns the minimal immutable snapshot store
+  (`store.ts`) and locks on terminal state; the undo stack, rewind charges, and
+  persistence (`persist.ts`, the only future module allowed to touch
+  `localStorage`) are deferred. It may depend on `rules/` and `content/`.
 - **`src/render/`**, **`src/ui/`**, and **`src/audio/`** may depend on `state/`
-  and `rules/`. `render/` reads state and never mutates it; `ui/` dispatches
-  actions and never re-implements rules; `audio/` is a service invoked by `ui/`
-  or `main.ts` and has no DOM/rules ownership.
-- **`src/main.ts`** is the composition root: it bootstraps dependencies and
-  starts input/render loops. **`src/sw.ts`** will be built separately and must
-  not import DOM app modules.
-- The scaffolded **`src/shell.ts`** has no runtime dependency on gameplay,
-  network, or storage APIs.
+  and `rules/`. `render/` reads state and never mutates it (`iso.ts` and
+  `viewModel.ts` are pure; `board.ts`/`units.ts` draw Canvas2D); `ui/`
+  dispatches actions and never re-implements rules; `audio/` (deferred) is a
+  service invoked by `ui/` or `main.ts` and has no DOM/rules ownership.
+- **`src/main.ts`** is the composition root: it bootstraps the L1 store,
+  controller, HUD, and board renderer, and handles input events. **`src/sw.ts`**
+  will be built separately and must not import DOM app modules.
+- The legacy **`src/shell.ts`** has no runtime dependency on gameplay, network,
+  or storage APIs and is no longer mounted by `main.ts`.
 
 ### Tooling and deployment
 
 - **Tooling:** strict TypeScript (`strict`, unused/implicit checks, `noEmit`,
   `moduleResolution: "bundler"`, ES2022 + DOM targets), Vite, ESLint flat
   config with typescript-eslint for `src/`, `tests/`, and config files, and
-  Vitest with jsdom for the shell test. `package-lock.json` is committed.
+  Vitest with jsdom for the shell/HUD/playthrough tests and node for
+  rules/content/iso/view-model/controller tests. `package-lock.json` is
+  committed.
   `vite.config.ts` includes the build-start level-validation plugin so invalid
   canonical content fails `npm run build`. npm scripts are `dev`, `preview`,
   `test`, `lint`, `typecheck`, and `build` (`tsc --noEmit && vite build`). There
@@ -220,7 +278,8 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
 - **Undo** uses per-action snapshots for the current player turn. **Rewind**
   restores the start of the latest completed player turn (or the defeat turn
   from the Defeat screen), costs one of two charges per attempt, and never
-  affects stars.
+  affects stars. These are planned for a later stage; the current minimal L1
+  slice has no Undo/Rewind/Retry and no persistence.
 
 ## Boundaries and extension contracts
 
