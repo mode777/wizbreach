@@ -534,6 +534,41 @@ export function mountApp(
       readonly startCoord: Coord;
       moved: boolean;
     } | null = null;
+    let capturedPointerId: number | null = null;
+
+    const pointerIdOf = (event: Event): number | null => {
+      const raw = (event as Event & { readonly pointerId?: unknown }).pointerId;
+      return typeof raw === 'number' ? raw : null;
+    };
+
+    const matchesDragPointer = (event: Event): boolean => {
+      if (!dragCandidate) {
+        return false;
+      }
+      const pointerId = pointerIdOf(event);
+      return pointerId === null || pointerId === dragCandidate.pointerId;
+    };
+
+    const releasePointerCapture = (): void => {
+      const pointerId = capturedPointerId;
+      capturedPointerId = null;
+      if (pointerId === null) {
+        return;
+      }
+      try {
+        if (typeof canvas.releasePointerCapture === 'function') {
+          canvas.releasePointerCapture(pointerId);
+        }
+      } catch {
+        // Capture may already be released by the browser.
+      }
+    };
+
+    const endDragTracking = (): void => {
+      dragCandidate = null;
+      canvas.classList.remove('is-dragging');
+      releasePointerCapture();
+    };
 
     const handleCanvasClick = (event: MouseEvent): void => {
       if (suppressClick) {
@@ -552,8 +587,15 @@ export function mountApp(
       suppressClick = false;
       const point = event as Partial<MouseEvent> & {
         readonly pointerId?: number;
+        readonly isPrimary?: boolean;
       };
+      if (point.isPrimary === false) {
+        return;
+      }
       if (typeof point.button === 'number' && point.button !== 0) {
+        return;
+      }
+      if (dragCandidate !== null) {
         return;
       }
       const coord = pickFromEvent(active.layout, canvas, event);
@@ -567,17 +609,28 @@ export function mountApp(
           targeting.kind === 'gale-direction')
       ) {
         if (controller.startGaleDrag(coord)) {
+          const pointerId =
+            typeof point.pointerId === 'number' ? point.pointerId : 0;
           dragCandidate = {
-            pointerId: typeof point.pointerId === 'number' ? point.pointerId : 0,
+            pointerId,
             startCoord: coord,
             moved: false,
           };
+          canvas.classList.add('is-dragging');
+          try {
+            if (typeof canvas.setPointerCapture === 'function') {
+              canvas.setPointerCapture(pointerId);
+              capturedPointerId = pointerId;
+            }
+          } catch {
+            capturedPointerId = null;
+          }
         }
       }
     };
 
     const handlePointerMove = (event: Event): void => {
-      if (!dragCandidate) {
+      if (!matchesDragPointer(event)) {
         return;
       }
       const coord = pickFromEvent(active.layout, canvas, event);
@@ -585,38 +638,78 @@ export function mountApp(
         return;
       }
       if (
-        coord.x !== dragCandidate.startCoord.x ||
-        coord.y !== dragCandidate.startCoord.y
+        dragCandidate &&
+        (coord.x !== dragCandidate.startCoord.x ||
+          coord.y !== dragCandidate.startCoord.y)
       ) {
         dragCandidate.moved = true;
       }
       controller.updateGaleDrag(coord);
     };
 
-    const handlePointerUp = (): void => {
-      if (!dragCandidate) {
+    const handlePointerUp = (event: Event): void => {
+      if (!matchesDragPointer(event)) {
         return;
       }
-      const moved = dragCandidate.moved;
-      dragCandidate = null;
-      if (moved) {
+      const point = event as Partial<MouseEvent>;
+      if (typeof point.button === 'number' && point.button !== 0) {
+        return;
+      }
+      const candidate = dragCandidate;
+      if (!candidate) {
+        return;
+      }
+      endDragTracking();
+      if (candidate.moved) {
         controller.endGaleDrag();
         suppressClick = true;
+        return;
+      }
+      if (
+        typeof point.clientX === 'number' &&
+        typeof point.clientY === 'number'
+      ) {
+        const coord = pickFromEvent(active.layout, canvas, event);
+        if (
+          coord === null ||
+          coord.x !== candidate.startCoord.x ||
+          coord.y !== candidate.startCoord.y
+        ) {
+          controller.cancelGaleDrag();
+          suppressClick = true;
+        }
       }
     };
 
-    const handlePointerCancel = (): void => {
-      dragCandidate = null;
+    const handlePointerCancel = (event: Event): void => {
+      if (!matchesDragPointer(event)) {
+        return;
+      }
+      endDragTracking();
       if (controller.getState().galeDrag.active) {
         controller.cancelGaleDrag();
       }
     };
 
+    const handleLostPointerCapture = (event: Event): void => {
+      if (!matchesDragPointer(event)) {
+        return;
+      }
+      dragCandidate = null;
+      canvas.classList.remove('is-dragging');
+      capturedPointerId = null;
+      if (controller.getState().galeDrag.active) {
+        controller.cancelGaleDrag();
+      }
+    };
+
+    const eventWindow = doc.defaultView ?? window;
     canvas.addEventListener('click', handleCanvasClick);
     canvas.addEventListener('pointerdown', handlePointerDown);
-    canvas.addEventListener('pointermove', handlePointerMove);
-    canvas.addEventListener('pointerup', handlePointerUp);
-    canvas.addEventListener('pointercancel', handlePointerCancel);
+    canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
+    eventWindow.addEventListener('pointermove', handlePointerMove, true);
+    eventWindow.addEventListener('pointerup', handlePointerUp, true);
+    eventWindow.addEventListener('pointercancel', handlePointerCancel, true);
 
     const unsubscribeController = controller.subscribe(() => {
       renderGame();
@@ -627,9 +720,10 @@ export function mountApp(
       unsubscribeController();
       canvas.removeEventListener('click', handleCanvasClick);
       canvas.removeEventListener('pointerdown', handlePointerDown);
-      canvas.removeEventListener('pointermove', handlePointerMove);
-      canvas.removeEventListener('pointerup', handlePointerUp);
-      canvas.removeEventListener('pointercancel', handlePointerCancel);
+      canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
+      eventWindow.removeEventListener('pointermove', handlePointerMove, true);
+      eventWindow.removeEventListener('pointerup', handlePointerUp, true);
+      eventWindow.removeEventListener('pointercancel', handlePointerCancel, true);
       tutorial.destroy();
       hud.destroy();
     };

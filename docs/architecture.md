@@ -272,8 +272,8 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
   deferred to Stage 6/later; Stage 5 Undo/Rewind controls are disabled/inert.
   It may depend on `rules/`, `content/levels`, and pure `content/reference`.
 - **`src/render/`**, **`src/ui/`**, and **`src/audio/`** may depend on `state/`,
-  `rules/`, and pure `content/reference.ts` (and `ui/app.ts` on `content/levels`
-  for canonical metadata). `render/` reads state and never mutates it
+  `rules/`, and pure `content/reference.ts` (and `ui/app.ts`/`ui/levelSelect.ts`
+  on `content/levels` for canonical metadata). `render/` reads state and never mutates it
   (`iso.ts` and `viewModel.ts` are pure; `board.ts`/`units.ts` draw Canvas2D);
   `ui/` dispatches actions and never re-implements rules; `audio/` (deferred)
   is a service invoked by `ui/` or `main.ts` and has no DOM/rules ownership.
@@ -281,7 +281,10 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
 - **`src/ui/app.ts`** is the view-state machine/composition root: boot Level
   Select, create a fresh store/controller per level start/retry/replay/next,
   route Pause/Settings/Ledger/result overlays without mutating active board
-  state, and clean up listeners/timers on destroy. **`src/main.ts`** merely
+  state, and clean up listeners/timers on destroy. Board input captures the
+  active pointer (with window capture listeners as fallback) for the optional
+  Gale drag and cancels on pointer cancel/lost capture, while `touch-action:
+  none` keeps touch drags from triggering browser panning. **`src/main.ts`** merely
   imports styles and mounts the app into `#app`. **`src/sw.ts`** will be built
   separately and must not import DOM app modules.
 - The legacy **`src/shell.ts`** has no runtime dependency on gameplay, network,
