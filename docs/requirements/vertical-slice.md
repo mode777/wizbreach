@@ -1,11 +1,12 @@
 # Vertical slice requirements
 
 **Status:** Design baseline checked in, browser shell scaffolded
-(TypeScript + Vite), and the pure TypeScript rules engine implemented under
-`src/rules/` (R1 rules, R2 preview contract, and R5 star evaluation). The
-Python reference engine under `tools/` remains the executable spec for rules
-and walkthroughs; content, renderer, UI, audio, and PWA layers are not yet
-implemented.
+(TypeScript + Vite), the pure TypeScript rules engine implemented under
+`src/rules/` (R1 rules, R2 preview contract, R5 star evaluation), and canonical
+L1–L5 level content implemented under `src/content/` with build-time validation,
+TypeScript walkthrough replay, and Python/TypeScript oracle parity. The Python
+reference engine under `tools/` remains the executable spec for rules and
+walkthroughs; renderer, UI, audio, and PWA layers are not yet implemented.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -24,15 +25,18 @@ requirements for the v1 vertical slice; update it when scope changes.
   Phase. Two Rewind charges per level attempt restoring the start of the latest
   completed player turn (or the defeat turn from the Defeat screen). Retry resets
   the attempt. None of these reduce stars.
-- **R4 — Five authored levels.** Ship L1–L5 exactly as designed (`../gdd.md`
-  §7): maps, Core HP, squad composition, enemies, Par values, and the verified
-  reference solutions.
+- **R4 — Five authored levels.** Ship canonical L1–L5 JSON under
+  `src/content/levels/` matching `../gdd.md` §7 and the §10.3 schema, validated
+  against GDD §10.3 at build time, with reference walkthroughs that replay to
+  3★ through the TypeScript rules engine.
 - **R5 — Scoring and progression.** Three independent stars per level (win,
   win by Par, zero Core damage), 15 total, best result saved per level, linear
   level unlock, 15-star cosmetic Gilded Ward palette.
 - **R6 — Reference verification.** `python3 tools/verify.py` from the repository
-  root must report `PASS 3-STAR` for all five levels and `ALL PASS`. Any content
-  or rules change keeps this true.
+  root must report `PASS 3-STAR` for all five levels and `ALL PASS`; TypeScript
+  and Python oracles must agree on previews, Core damage, and post-action state
+  along every reference walkthrough. Any content or rules change keeps this
+  true.
 - **R7 — Mobile browser constraints.** Portrait-first 360×640 baseline, fixed
   isometric board, tap/tap-again (optional drag for Gale), one-handed, static
   PWA with offline play after first load, no backend/accounts, no analytics by
@@ -56,8 +60,13 @@ requirements for the v1 vertical slice; update it when scope changes.
 
 - **AC1:** The production rules engine passes unit tests covering every bullet
   in `../gdd.md` §10.5, including preview-equals-resolution fuzzing.
-- **AC2:** All five levels load, validate, and are completable with 3 stars;
-  reference walkthroughs pass content CI and match `docs/gdd.md` §7 / Appendix B.
+- **AC2:** All five canonical levels load in L1–L5 order, validate against
+  `../gdd.md` §10.3 (with build-time validation failing `npm run build` on
+  invalid data), and replay their reference walkthroughs to 3 stars in the
+  TypeScript engine with start-of-turn previews matching §7; reference
+  walkthroughs pass content CI and match `docs/gdd.md` §7 / Appendix B, and
+  TypeScript/Python oracle parity covers previews, Core damage, and post-action
+  state.
 - **AC3:** Undo, Rewind, Retry, star persistence, and level unlocks work across
   reloads; Rewinds/Undo never change earned stars.
 - **AC4:** Portrait phone, tablet, and desktop layouts show no overlapping HUD
@@ -103,6 +112,11 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
 - Done: epic/roadmap workflow layer (Epic issue template, `factory:epic` label,
   `/factory roadmap`, `/factory materialize`, read-only Roadmap Planner,
   idempotent child-issue materialization, normal-flow guards for epics).
-- Not started: level content (`src/content/`) and Stage 3 content/oracle
-  parity validation, game state/persistence, gameplay UI, renderer (Stage 4),
-  audio, art/audio assets, PWA service worker, and Playwright E2E checks.
+- Done: canonical L1–L5 JSON content under `src/content/levels/`, shared
+  `types.ts`/`validate.ts`/`walkthrough.ts`/`levels.ts` modules implementing the
+  GDD §10.3 validator, `M/B/G/X/W/E` action parser, and level-to-state builder;
+  Vite build-start validation in `vite.config.ts`; and TypeScript replay,
+  golden-preview, build-validation, and Python-oracle parity tests under
+  `tests/content/`.
+- Not started: game state/persistence, gameplay UI, renderer (Stage 4), audio,
+  art/audio assets, PWA service worker, and Playwright E2E checks.

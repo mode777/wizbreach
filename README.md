@@ -27,11 +27,12 @@ deterministic, and each level is a 2–3 turn puzzle.
 The repository contains the design package, a dependency-free Python 3.10+
 reference rules engine under `tools/` that verifies the rules and all five 3★
 walkthroughs, a pure TypeScript rules engine under `src/rules/` (R1 rules, R2
-ghost preview, R5 star evaluation), and a scaffolded TypeScript (strict) +
-Vite browser shell (`index.html`, `src/main.ts`, `src/shell.ts`,
-`src/styles.css`) that mounts static placeholder content into `#app`. The shell
-makes no gameplay calls, network requests, or `localStorage` writes. Level
-content (including Stage 3 content/oracle parity), gameplay UI, renderer
+ghost preview, R5 star evaluation), canonical L1–L5 JSON level content under
+`src/content/` with GDD §10.3 validation, walkthrough parsing/replay, and
+Python-oracle parity tests, and a scaffolded TypeScript (strict) + Vite browser
+shell (`index.html`, `src/main.ts`, `src/shell.ts`, `src/styles.css`) that
+mounts static placeholder content into `#app`. The shell makes no gameplay
+calls, network requests, or `localStorage` writes. Gameplay UI, renderer
 (Stage 4), audio, and PWA layers are not yet implemented.
 
 | Tool | Purpose |
@@ -59,10 +60,10 @@ VITE_BASE_PATH=/wizbreach/ npm run build
 |---|---|
 | `npm run dev` | Start the Vite dev server |
 | `npm run preview` | Preview the production build |
-| `npm test` | Run Vitest (base path, build output, shell mount, rules engine) |
+| `npm test` | Run Vitest (base path, build output, shell mount, rules engine, content validation/replay/oracle parity) |
 | `npm run lint` | Run ESLint with typescript-eslint |
 | `npm run typecheck` | Run `tsc --noEmit` |
-| `npm run build` | Typecheck and build `dist/` via Vite (`tsc --noEmit && vite build`) |
+| `npm run build` | Typecheck, validate canonical level content in Vite build start, and build `dist/` via Vite (`tsc --noEmit && vite build`) |
 
 There is intentionally no `e2e` script yet; `scripts/factory/e2e.sh` skips
 cleanly.
@@ -77,6 +78,9 @@ python3 tools/verify.py
 ```
 
 Expected: all five levels report `PASS 3-STAR`, ending with `ALL PASS`.
+`npm test` additionally replays the TypeScript reference walkthroughs, checks
+golden start-of-turn previews, and verifies TypeScript/Python oracle parity
+against `tools/`.
 
 ## Browser stack and deployment
 
@@ -87,8 +91,10 @@ app shell loads without blocking render), and `localStorage` persistence; no
 backend. These are recorded as architecture decisions in
 [docs/architecture.md](docs/architecture.md); the current tree contains the
 static shell plus the pure, DOM-free, immutable rules engine under `src/rules/`
-(with tests under `tests/rules/`), while content, gameplay UI, renderer,
-audio, and PWA work remain deferred.
+(with tests under `tests/rules/`), canonical L1–L5 content under `src/content/`
+validated at load/build time, and replay/oracle-parity tests under
+`tests/content/`, while gameplay UI, renderer, audio, and PWA work remain
+deferred.
 
 It is published as a static GitHub Pages project site at
 **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`). Vite `base`

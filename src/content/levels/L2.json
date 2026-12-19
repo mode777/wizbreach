@@ -1,0 +1,27 @@
+{
+  "id": "L2",
+  "name": "Trading Places",
+  "par": 2,
+  "core": { "tile": "A1", "hp": 3 },
+  "squad": ["Gust", "Slipp"],
+  "wizards": { "Gust": "D2", "Slipp": "C5" },
+  "walls": ["E4", "E5"],
+  "rifts": ["D5"],
+  "enemies": [
+    { "id": "S1", "kind": "Spitter", "tile": "A5", "hp": 2 },
+    { "id": "M1", "kind": "Mite", "tile": "B3", "hp": 1 },
+    { "id": "M2", "kind": "Mite", "tile": "B4", "hp": 1 }
+  ],
+  "walkthrough": [
+    "X Slipp S1",
+    "M Gust D3",
+    "G Gust S1 E",
+    "E",
+    "G Gust M1 N"
+  ],
+  "quips": {
+    "start": [
+      "That Spitter looks settled. Let's adjust its address."
+    ]
+  }
+}

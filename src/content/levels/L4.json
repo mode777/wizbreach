@@ -1,0 +1,35 @@
+{
+  "id": "L4",
+  "name": "Fault Line",
+  "par": 3,
+  "core": { "tile": "C1", "hp": 5 },
+  "squad": ["Gust", "Slipp", "Bram"],
+  "wizards": { "Gust": "A2", "Slipp": "A4", "Bram": "D4" },
+  "walls": ["A5", "E5"],
+  "rifts": ["C4"],
+  "enemies": [
+    { "id": "S1", "kind": "Spitter", "tile": "C5", "hp": 2 },
+    { "id": "B1", "kind": "Brute", "tile": "B3", "hp": 4 },
+    { "id": "M1", "kind": "Mite", "tile": "D2", "hp": 1 },
+    { "id": "M2", "kind": "Mite", "tile": "E2", "hp": 1 }
+  ],
+  "walkthrough": [
+    "M Gust C2",
+    "G Gust S1 S",
+    "X Slipp B1",
+    "B Bram B1",
+    "E",
+    "B Gust M1",
+    "B Slipp M2",
+    "B Bram B1",
+    "E",
+    "B Gust B1",
+    "B Slipp B1"
+  ],
+  "quips": {
+    "start": [
+      "Mind the Rift.",
+      "I was going to say the same to him."
+    ]
+  }
+}
