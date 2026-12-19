@@ -4,7 +4,7 @@ Game design package and scaffolded browser shell for **WIZBREACH** — a super-r
 
 This repository is instantiated from the [`mode777/ai-factory`](https://github.com/mode777/ai-factory) template. Factory workflow documentation lives in the root [`README.md`](../README.md).
 
-The browser shell is scaffolded with strict TypeScript + Vite and currently mounts static placeholder content into `#app`; rules, content, gameplay UI, renderer, audio, and PWA layers are not implemented yet.
+The browser shell is scaffolded with strict TypeScript + Vite and currently mounts static placeholder content into `#app`. The pure TypeScript rules engine and canonical L1–L5 level content (validated JSON, walkthrough parser/replay, and TypeScript/Python oracle parity) are implemented; gameplay UI, renderer, audio, and PWA layers are not implemented yet.
 
 ## Project docs
 
@@ -14,7 +14,7 @@ The browser shell is scaffolded with strict TypeScript + Vite and currently moun
 - **[ux-concept.md](./ux-concept.md)** — text-only UX concept: GDD-derived screen inventory, 360×640 wireframes, component IDs, interactive states, accessibility notes, and traceability.
 - **[requirements/](./requirements/)** — living requirements folder for future work.
 - **[reference/stitch-ux/](./reference/stitch-ux/)** — non-normative, illustrative Stitch UX specification archive (HTML mockups and design-system notes); source: <https://stratofold.alexklingenbeck.de/apps/public/stitch_wizbreach_ux_specification.zip>. [`gdd.md`](./gdd.md) remains the normative source of truth.
-- **`../src/`** and **`../tests/`** — scaffolded browser shell (`main.ts`, `shell.ts`, `styles.css`) and its Vitest tests.
+- **`../src/`** and **`../tests/`** — scaffolded browser shell (`main.ts`, `shell.ts`, `styles.css`), pure TypeScript rules engine under `src/rules/`, canonical L1–L5 JSON and validation/parser/state-builder modules under `src/content/`, and their Vitest tests under `tests/`. `tests/content/` covers schema/ID validation, walkthrough parsing, TypeScript replay, golden previews, build-time validation, and TypeScript/Python oracle parity.
 - **`../tools/`** — dependency-free Python reference rules engine used to machine-verify every walkthrough and preview.
 
 | Tool | Purpose |
@@ -39,9 +39,10 @@ VITE_BASE_PATH=/wizbreach/ npm run build
 ```
 
 `npm run dev` starts the Vite dev server and `npm run preview` serves the built
-app. `npm run build` typechecks and writes `dist/`; with no `VITE_BASE_PATH` it
-uses relative `./` asset URLs, while `VITE_BASE_PATH=/wizbreach/` prefixes them
-with `/wizbreach/`. There is no `e2e` script yet.
+app. `npm run build` typechecks, runs the Vite build-start level-content
+validation, and writes `dist/`; with no `VITE_BASE_PATH` it uses relative `./`
+asset URLs, while `VITE_BASE_PATH=/wizbreach/` prefixes them with
+`/wizbreach/`. There is no `e2e` script yet.
 
 ## Verify
 

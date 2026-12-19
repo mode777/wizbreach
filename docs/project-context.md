@@ -17,9 +17,10 @@ source of truth for rules, level layouts, walkthroughs, UX, art/audio
 direction, and scope. The repository contains the design docs, a
 dependency-free Python reference engine in `tools/` that verifies the rules and
 all five 3★ walkthroughs, a pure TypeScript rules engine in `src/rules/`
-(R1 rules, R2 preview contract, R5 star evaluation), and a scaffolded
-TypeScript + Vite browser shell that currently renders static placeholder
-content.
+(R1 rules, R2 preview contract, R5 star evaluation), canonical L1–L5 JSON level
+content in `src/content/` with GDD §10.3 validation, walkthrough parsing/replay,
+and oracle-parity tests, and a scaffolded TypeScript + Vite browser shell that
+currently renders static placeholder content.
 
 **v1 scope:** 5 handcrafted levels, 3 wizards, 4 spells, 3 enemy types,
 15 stars, Undo/Rewind, portrait browser UX, static PWA with no backend.
@@ -38,13 +39,21 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
     `types.ts`, `geometry.ts`, `push.ts`, `spells.ts`, `enemyPhase.ts`,
     `engine.ts`, `preview.ts`, `stars.ts`. It is deterministic (no RNG/DOM) and
     imports only modules inside `src/rules/`.
+  - `src/content/` — canonical L1–L5 JSON under `levels/` plus shared
+    `types.ts`, `validate.ts` (GDD §10.3 schema/ID validation), `walkthrough.ts`
+    (`M/B/G/X/W/E` parser), and `levels.ts` (load-time validation, ordered
+    `LEVELS`/lookup helpers, `levelToGameState`). Wired into a Vite build-start
+    validation hook in `vite.config.ts`; the shell does not import content.
   - `tests/` — Vitest tests for base-path resolution, production build output
-    in both base modes, shell mount behavior, and the rules engine under
-    `tests/rules/` (unit, fixed-seed preview fuzz, source purity).
+    in both base modes, shell mount behavior, the rules engine under
+    `tests/rules/` (unit, fixed-seed preview fuzz, source purity), and level
+    content under `tests/content/` (validation, action parsing, TypeScript
+    walkthrough replay/golden previews, build validation, and Python-oracle
+    parity invoking `tools/`).
   - `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`,
     `vitest.config.ts`, `eslint.config.js` — tooling and build config.
-  - Level content, gameplay UI, renderer, audio, and PWA service worker are
-    not implemented yet.
+  - Gameplay UI, renderer, audio, and PWA service worker are not implemented
+    yet.
 - **Browser commands (Node 24, matching Pages):**
   - `npm ci` — install dependencies from the lockfile.
   - `npm run dev` / `npm run preview` — local dev server / preview built app.
@@ -52,7 +61,8 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   - `npm run lint` — ESLint.
   - `npm run typecheck` — `tsc --noEmit`.
   - `npm run build` — typecheck + Vite production build to `dist/`
-    (`tsc --noEmit && vite build`).
+    (`tsc --noEmit && vite build`); the Vite build-start hook validates the
+    canonical level set and fails on invalid content.
   - `VITE_BASE_PATH=/wizbreach/ npm run build` — project-site base build with
     `/wizbreach/` asset prefixes. Without `VITE_BASE_PATH` (or with
     empty/whitespace), Vite `base` resolves to `./` relative URLs. There is no
@@ -109,9 +119,10 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   `M/B/G/X/W/E` stable. Run `python3 -m py_compile tools/*.py` when editing.
 - **Browser game:** the scaffolded shell stays static and side-effect free on
   mount. The rules engine in `src/rules/` stays pure, immutable, and DOM-free;
-  ghost preview uses the same enemy-phase resolver as End Turn; no analytics by
-  default; no backend or account system; portrait-first 360×640 baseline;
-  performance budgets in `docs/gdd.md` §10.6.
+  ghost preview uses the same enemy-phase resolver as End Turn; canonical L1–L5
+  JSON in `src/content/levels/` is validated on load and at Vite build start;
+  no analytics by default; no backend or account system; portrait-first
+  360×640 baseline; performance budgets in `docs/gdd.md` §10.6.
 - **Never weaken or remove checks, tests, or verified-walkthrough assertions.**
 - **Factory files** live in `.github/`, `.opencode/`, and `scripts/factory/`.
   Implementation changes must not modify them unless the human-authored issue

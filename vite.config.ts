@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { assertCanonicalLevels } from './src/content/levels';
 
 /**
  * Resolve the Vite `base` for the app.
@@ -16,8 +17,18 @@ export function resolveBasePath(raw: string | undefined): string {
   return value.endsWith('/') ? value : `${value}/`;
 }
 
+export function contentValidationPlugin(): Plugin {
+  return {
+    name: 'wizbreach-content-validation',
+    buildStart() {
+      assertCanonicalLevels();
+    },
+  };
+}
+
 export default defineConfig(() => ({
   base: resolveBasePath(process.env.VITE_BASE_PATH),
+  plugins: [contentValidationPlugin()],
   build: {
     outDir: 'dist',
     emptyOutDir: true,

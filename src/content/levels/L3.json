@@ -1,0 +1,34 @@
+{
+  "id": "L3",
+  "name": "Hold the Gate",
+  "par": 3,
+  "core": { "tile": "E1", "hp": 4 },
+  "squad": ["Gust", "Slipp", "Bram"],
+  "wizards": { "Gust": "A2", "Slipp": "A1", "Bram": "B4" },
+  "walls": ["A4", "A5"],
+  "rifts": ["D5"],
+  "enemies": [
+    { "id": "S1", "kind": "Spitter", "tile": "E5", "hp": 2 },
+    { "id": "B1", "kind": "Brute", "tile": "C4", "hp": 4 },
+    { "id": "M1", "kind": "Mite", "tile": "D2", "hp": 1 }
+  ],
+  "walkthrough": [
+    "W Bram E4",
+    "M Gust B3",
+    "B Gust B1",
+    "M Slipp B2",
+    "B Slipp B1",
+    "E",
+    "M Gust D3",
+    "G Gust S1 W",
+    "B Slipp M1",
+    "B Bram B1",
+    "E",
+    "B Bram B1"
+  ],
+  "quips": {
+    "start": [
+      "Big one's got heavy feet. I'll bring a wall."
+    ]
+  }
+}
