@@ -29,11 +29,14 @@ reference rules engine under `tools/` that verifies the rules and all five 3★
 walkthroughs, a pure TypeScript rules engine under `src/rules/` (R1 rules, R2
 ghost preview, R5 star evaluation), canonical L1–L5 JSON level content under
 `src/content/` with GDD §10.3 validation, walkthrough parsing/replay, and
-Python-oracle parity tests, and a scaffolded TypeScript (strict) + Vite browser
-shell (`index.html`, `src/main.ts`, `src/shell.ts`, `src/styles.css`) that
-mounts static placeholder content into `#app`. The shell makes no gameplay
-calls, network requests, or `localStorage` writes. Gameplay UI, renderer
-(Stage 4), audio, and PWA layers are not yet implemented.
+Python-oracle parity tests, and a TypeScript (strict) + Vite browser app that
+launches directly into the **Stage 4 minimal playable L1 slice** (`index.html`,
+`src/main.ts`, `src/styles.css`) with a plain Canvas2D isometric board, pure
+projection/view-model modules, minimal state store, and a tap-only 360×640 HUD/
+controller. Launch and play make no network requests or `localStorage` calls;
+`src/shell.ts` remains as a legacy static shell. Undo/Rewind/Retry, L2–L5 UI,
+full UX overlays/onboarding/ledger/settings, persistence, audio/VFX, and PWA
+layers are not yet implemented.
 
 | Tool | Purpose |
 |---|---|
@@ -60,7 +63,7 @@ VITE_BASE_PATH=/wizbreach/ npm run build
 |---|---|
 | `npm run dev` | Start the Vite dev server |
 | `npm run preview` | Preview the production build |
-| `npm test` | Run Vitest (base path, build output, shell mount, rules engine, content validation/replay/oracle parity) |
+| `npm test` | Run Vitest (base path, build output, shell mount, rules engine, content validation/replay/oracle parity, iso/view model/controller, HUD, L1 tap playthrough) |
 | `npm run lint` | Run ESLint with typescript-eslint |
 | `npm run typecheck` | Run `tsc --noEmit` |
 | `npm run build` | Typecheck, validate canonical level content in Vite build start, and build `dist/` via Vite (`tsc --noEmit && vite build`) |
@@ -84,17 +87,19 @@ against `tools/`.
 
 ## Browser stack and deployment
 
-The browser game uses TypeScript (strict) + Vite with PixiJS as the primary
-renderer and Canvas2D as fallback, a hand-written PWA service worker (with a
-build-generated precache manifest and versioned caches; registration after the
-app shell loads without blocking render), and `localStorage` persistence; no
-backend. These are recorded as architecture decisions in
+The browser game uses TypeScript (strict) + Vite. The current Stage 4 minimal
+L1 slice uses a **plain Canvas2D** renderer with zero new runtime dependencies;
+PixiJS/VFX polish, a hand-written PWA service worker (with a build-generated
+precache manifest and versioned caches; registration after the app shell loads
+without blocking render), and `localStorage` persistence are deferred to later
+stages; no backend. These are recorded as architecture decisions in
 [docs/architecture.md](docs/architecture.md); the current tree contains the
-static shell plus the pure, DOM-free, immutable rules engine under `src/rules/`
-(with tests under `tests/rules/`), canonical L1–L5 content under `src/content/`
-validated at load/build time, and replay/oracle-parity tests under
-`tests/content/`, while gameplay UI, renderer, audio, and PWA work remain
-deferred.
+minimal L1 slice (`src/state/`, `src/render/`, `src/ui/`, `src/main.ts` with
+tests under `tests/render/`, `tests/ui/`, and `tests/game/`), the pure,
+DOM-free, immutable rules engine under `src/rules/` (with tests under
+`tests/rules/`), canonical L1–L5 content under `src/content/` validated at
+load/build time, and replay/oracle-parity tests under `tests/content/`. The
+legacy static `src/shell.ts` shell is retained for its test only.
 
 It is published as a static GitHub Pages project site at
 **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`). Vite `base`

@@ -28,6 +28,17 @@ const SIGNATURE_SPELLS: Readonly<Record<string, Spell>> = {
   Bram: 'Ward',
 };
 
+/** Pure read-only lookup for a wizard's signature spell. */
+export function signatureSpellFor(wizardName: string): Spell | null {
+  return SIGNATURE_SPELLS[wizardName] ?? null;
+}
+
+/** Pure read-only spell list for a wizard: Bolt plus signature when known. */
+export function spellsForWizard(wizardName: string): readonly Spell[] {
+  const signature = signatureSpellFor(wizardName);
+  return signature === null ? ['Bolt'] : ['Bolt', signature];
+}
+
 function failure(
   state: GameState,
   code: ActionFailure['code'],

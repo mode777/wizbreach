@@ -1,12 +1,15 @@
 # Vertical slice requirements
 
-**Status:** Design baseline checked in, browser shell scaffolded
+**Status:** Design baseline checked in, browser baseline scaffolded
 (TypeScript + Vite), the pure TypeScript rules engine implemented under
-`src/rules/` (R1 rules, R2 preview contract, R5 star evaluation), and canonical
+`src/rules/` (R1 rules, R2 preview contract, R5 star evaluation), canonical
 L1–L5 level content implemented under `src/content/` with build-time validation,
-TypeScript walkthrough replay, and Python/TypeScript oracle parity. The Python
-reference engine under `tools/` remains the executable spec for rules and
-walkthroughs; renderer, UI, audio, and PWA layers are not yet implemented.
+TypeScript walkthrough replay, and Python/TypeScript oracle parity, and the
+**Stage 4 minimal playable L1 slice** implemented with a plain Canvas2D
+isometric board and tap-only HUD/controller. The Python reference engine under
+`tools/` remains the executable spec for rules and walkthroughs. Undo/Rewind/
+Retry, L2–L5, full UX overlays/onboarding/ledger/settings, persistence,
+audio/VFX, and PWA layers remain deferred.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -48,13 +51,16 @@ requirements for the v1 vertical slice; update it when scope changes.
   minimum targets, colorblind-safe shape plus color cues, reduced-motion mode,
   sound-independent feedback, contextual coach marks in L1–L3 and an in-game
   rules ledger.
-- **R9 — Browser scaffold and build baseline.** Strict TypeScript + Vite builds
-  a static app shell for both `VITE_BASE_PATH=/wizbreach/` and the relative
+- **R9 — Browser baseline and minimal L1 slice.** Strict TypeScript + Vite
+  builds a static app for both `VITE_BASE_PATH=/wizbreach/` and the relative
   `./` base, with passing `npm test`, `npm run lint`, `npm run typecheck`, and
-  `npm run build` scripts. The shell mounts into `#app` with static placeholder
-  content and makes no gameplay calls, network requests, or `localStorage`
-  writes. Rules, content, gameplay, audio, and PWA requirements (R1–R8) are
-  unchanged.
+  `npm run build` scripts. The app mounts into `#app`, makes no network requests
+  or `localStorage` calls, and launches directly into the minimal playable L1
+  “First Spark” slice using a plain Canvas2D isometric board (no new runtime
+  dependencies) and tap-only input. Rules, content, level, and scoring
+  requirements (R1–R8) are unchanged. Undo/Rewind/Retry, L2–L5, full UX
+  overlays/onboarding/ledger/settings, persistence, audio/VFX, and PWA remain
+  deferred to later stages.
 
 ## Acceptance criteria (v1)
 
@@ -118,5 +124,19 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
   Vite build-start validation in `vite.config.ts`; and TypeScript replay,
   golden-preview, build-validation, and Python-oracle parity tests under
   `tests/content/`.
-- Not started: game state/persistence, gameplay UI, renderer (Stage 4), audio,
-  art/audio assets, PWA service worker, and Playwright E2E checks.
+- Done: Stage 4 minimal playable L1 slice — `src/main.ts` launches L1 directly;
+  pure `src/render/iso.ts` isometric projection/picking (≥92% board width, ≥60 px
+  tiles, ≥44 px padded hit regions, DPR capped at 2) and pure
+  `src/render/viewModel.ts` selectors (`reachableTiles`, read-only spell target
+  trials, `preview` intents/End Turn labels, stars); plain Canvas2D rendering in
+  `src/render/board.ts` and `src/render/units.ts` (terrain, Core, unit
+  silhouettes, HP pips, highlights, intent badges); minimal
+  `src/state/store.ts` (no persistence/locks on terminal state); tap-only
+  `src/ui/controller.ts` and `src/ui/hud.ts` (squad chip, Bolt/Gale tray,
+  ordered intent preview, End Turn prediction, 48 px Gale direction buttons,
+  accessible labels and ≥44 px controls, immediate minimal victory/terminal
+  lock); and tests under `tests/render/`, `tests/ui/`, and `tests/game/`.
+  `src/shell.ts` remains as a legacy static shell.
+- Not started: Undo/Rewind/Retry, L2–L5 UI, persistence/`localStorage`, full UX
+  overlays/onboarding/ledger/settings, audio/VFX and assets, PWA service worker,
+  and Playwright E2E checks.

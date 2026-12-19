@@ -6,6 +6,8 @@ import {
   castGale,
   castSwap,
   castWard,
+  signatureSpellFor,
+  spellsForWizard,
 } from '../../src/rules/spells';
 import type { EnemyState, GameState } from '../../src/rules/types';
 import { deepFreeze, makeState, tile } from './fixtures';
@@ -382,5 +384,21 @@ describe('Ward (T6)', () => {
     expect(result.totalCoreDamage).toBe(1);
     expect(result.finalState.ward).toBeNull();
     expect(result.finalState.turn).toBe(2);
+  });
+});
+
+describe('read-only spell list helpers', () => {
+  it('maps each wizard to their signature spell without mutating state', () => {
+    expect(signatureSpellFor('Gust')).toBe('Gale');
+    expect(signatureSpellFor('Slipp')).toBe('Swap');
+    expect(signatureSpellFor('Bram')).toBe('Ward');
+    expect(signatureSpellFor('Unknown')).toBeNull();
+  });
+
+  it('returns Bolt plus the known signature spell in stable order', () => {
+    expect(spellsForWizard('Gust')).toEqual(['Bolt', 'Gale']);
+    expect(spellsForWizard('Slipp')).toEqual(['Bolt', 'Swap']);
+    expect(spellsForWizard('Bram')).toEqual(['Bolt', 'Ward']);
+    expect(spellsForWizard('Unknown')).toEqual(['Bolt']);
   });
 });
