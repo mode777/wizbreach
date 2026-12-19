@@ -113,8 +113,23 @@ describe('L1 tap-only playthrough (T5)', () => {
     expect(root.textContent).toContain('L1 · First Spark');
     expect(root.textContent).toContain('Turn 1 / Par 2');
     expect(root.textContent).toContain('Core 3/3');
-    expect(contextCalls(fakeCtx).clearRect?.mock.calls.length ?? 0).toBeGreaterThan(0);
-    expect(contextCalls(fakeCtx).fill?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    const launchCalls = contextCalls(fakeCtx);
+    expect(launchCalls.clearRect?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    expect(launchCalls.fill?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    expect(launchCalls.stroke?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    expect(launchCalls.fillRect?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    // Entity silhouettes/shadows and selection ring draw with arcs/ellipses.
+    expect(launchCalls.ellipse?.mock.calls.length ?? 0).toBeGreaterThan(0);
+    // Three one-HP Mites each draw a 2.4px-radius HP pip.
+    const hpPips = (launchCalls.arc?.mock.calls ?? []).filter(
+      (args) => Number(args[2]) === 2.4,
+    );
+    expect(hpPips.length).toBeGreaterThanOrEqual(3);
+    // Intent overlay badges draw text such as the M3 move preview.
+    const badgeTexts = (launchCalls.fillText?.mock.calls ?? []).map((args) =>
+      String(args[0]),
+    );
+    expect(badgeTexts).toContain('→ C3');
     expect(fetchSpy).not.toHaveBeenCalled();
     for (const spy of storageSpies) {
       expect(spy).not.toHaveBeenCalled();

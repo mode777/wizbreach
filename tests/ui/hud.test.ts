@@ -1,12 +1,18 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelToGameState, requireLevel } from '../../src/content/levels';
 import { applyAction } from '../../src/rules/engine';
-import { baselineIsoLayout } from '../../src/render/iso';
+import { DIRECTION_DELTAS, parseCoord } from '../../src/rules/geometry';
+import { baselineIsoLayout, tileCenter, type IsoLayout } from '../../src/render/iso';
 import { buildViewModel } from '../../src/render/viewModel';
 import type { GameState } from '../../src/rules/types';
 import { mountHud, type HudHandlers } from '../../src/ui/hud';
 import { makeState } from '../rules/fixtures';
+
+const STYLES_PATH = resolve(process.cwd(), 'src/styles.css');
+const ARROW_GLYPHS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'] as const;
 
 const L1 = requireLevel('L1');
 const layout = baselineIsoLayout();
@@ -55,6 +61,72 @@ function assertMinimumTargets(container: HTMLElement): void {
       expect(Number.parseFloat(button.style.height)).toBe(48);
     }
   }
+}
+
+interface Box {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+function boxOf(button: HTMLButtonElement): Box {
+  const centerX = Number.parseFloat(button.style.left);
+  const centerY = Number.parseFloat(button.style.top);
+  const width = Number.parseFloat(button.style.width);
+  const height = Number.parseFloat(button.style.height);
+  return {
+    left: centerX - width / 2,
+    right: centerX + width / 2,
+    top: centerY - height / 2,
+    bottom: centerY + height / 2,
+  };
+}
+
+function assertDirectionButtonsDisjoint(
+  buttons: readonly HTMLButtonElement[],
+  boardLayout: IsoLayout,
+): void {
+  const boxes = buttons.map(boxOf);
+  for (const box of boxes) {
+    expect(box.left).toBeGreaterThanOrEqual(-1e-6);
+    expect(box.top).toBeGreaterThanOrEqual(-1e-6);
+    expect(box.right).toBeLessThanOrEqual(boardLayout.canvasWidth + 1e-6);
+    expect(box.bottom).toBeLessThanOrEqual(boardLayout.canvasHeight + 1e-6);
+  }
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i];
+      const b = boxes[j];
+      if (!a || !b) {
+        continue;
+      }
+      const disjoint =
+        a.right <= b.left + 1e-6 ||
+        b.right <= a.left + 1e-6 ||
+        a.bottom <= b.top + 1e-6 ||
+        b.bottom <= a.top + 1e-6;
+      expect(disjoint, `direction buttons ${i} and ${j} overlap`).toBe(true);
+    }
+  }
+}
+
+function expectedDirectionVector(
+  boardLayout: IsoLayout,
+  coord: { readonly x: number; readonly y: number },
+  direction: keyof typeof DIRECTION_DELTAS,
+): { readonly dx: number; readonly dy: number; readonly glyph: string } {
+  const center = tileCenter(boardLayout, coord);
+  const delta = DIRECTION_DELTAS[direction];
+  const neighbor = tileCenter(boardLayout, {
+    x: coord.x + delta.x,
+    y: coord.y + delta.y,
+  });
+  const dx = neighbor.x - center.x;
+  const dy = neighbor.y - center.y;
+  const angle = Math.atan2(dy, dx);
+  const index = ((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8;
+  return { dx, dy, glyph: ARROW_GLYPHS[index] ?? '→' };
 }
 
 afterEach(() => {
@@ -208,6 +280,70 @@ describe('HUD rendering (T4)', () => {
       expect(button.disabled).toBe(false);
     }
     assertMinimumTargets(container);
+    assertDirectionButtonsDisjoint(buttons, layout);
+
+    // Each arrow's offset and glyph follow the isometric projection.
+    const targetCoord = parseCoord('B2');
+    const targetCenter = tileCenter(layout, targetCoord);
+    for (const button of buttons) {
+      const direction = button.dataset
+        .direction as keyof typeof DIRECTION_DELTAS;
+      const expected = expectedDirectionVector(
+        layout,
+        targetCoord,
+        direction,
+      );
+      const centerX = Number.parseFloat(button.style.left);
+      const centerY = Number.parseFloat(button.style.top);
+      const dot =
+        (centerX - targetCenter.x) * expected.dx +
+        (centerY - targetCenter.y) * expected.dy;
+      expect(dot).toBeGreaterThan(0);
+      expect(button.textContent?.startsWith(expected.glyph)).toBe(true);
+    }
+  });
+
+  it('keeps direction buttons disjoint and in-bounds near board edges', () => {
+    for (const corner of ['A1', 'A5', 'E5', 'E1']) {
+      document.body.replaceChildren();
+      const state = makeState({
+        wizards: [{ name: 'Gust', tile: 'C3' }],
+        enemies: [{ id: 'M1', kind: 'Mite', tile: corner }],
+        core: 'D5',
+      });
+      const { container, hud } = setup();
+      hud.render(
+        viewFor(state, {
+          kind: 'gale-direction',
+          wizard: 'Gust',
+          targetId: 'M1',
+        }),
+        layout,
+      );
+      const buttons = [
+        ...container.querySelectorAll<HTMLButtonElement>('.direction-btn'),
+      ];
+      expect(buttons).toHaveLength(4);
+      assertDirectionButtonsDisjoint(buttons, layout);
+
+      const targetCoord = parseCoord(corner);
+      const targetCenter = tileCenter(layout, targetCoord);
+      for (const button of buttons) {
+        const direction = button.dataset
+          .direction as keyof typeof DIRECTION_DELTAS;
+        const expected = expectedDirectionVector(
+          layout,
+          targetCoord,
+          direction,
+        );
+        const centerX = Number.parseFloat(button.style.left);
+        const centerY = Number.parseFloat(button.style.top);
+        const dot =
+          (centerX - targetCenter.x) * expected.dx +
+          (centerY - targetCenter.y) * expected.dy;
+        expect(dot).toBeGreaterThan(0);
+      }
+    }
   });
 
   it('renders victory stars and stats with terminal lock', () => {
@@ -254,6 +390,42 @@ describe('HUD rendering (T4)', () => {
       expect(button.disabled).toBe(true);
     }
     assertMinimumTargets(container);
+  });
+
+  it('keeps the 360x640 layout free of horizontal overflow and HUD overlap', () => {
+    const css = readFileSync(STYLES_PATH, 'utf8');
+    expect(css).toMatch(/\*\s*\{[^}]*box-sizing:\s*border-box/s);
+    expect(css).toMatch(/body\s*\{[^}]*overflow-x:\s*hidden/s);
+    expect(css).toMatch(
+      /\.game\s*\{[^}]*width:\s*100%[^}]*max-width:\s*420px/s,
+    );
+    expect(css).toMatch(
+      /\.game\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/s,
+    );
+    expect(css).toMatch(/\.squad-strip\s*\{[^}]*flex-wrap:\s*wrap/s);
+    expect(css).toMatch(
+      /\.spell-tray\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s,
+    );
+    expect(css).toMatch(/\.board-stage\s*\{[^}]*position:\s*relative/s);
+    expect(css).toMatch(
+      /\.direction-overlay\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/s,
+    );
+
+    const { container, hud } = setup();
+    hud.render(viewFor(levelToGameState(L1)), layout);
+    const game = container.querySelector('.game');
+    const children = [...(game?.children ?? [])];
+    expect(children.map((child) => child.className)).toEqual([
+      'hud-top',
+      'board-panel',
+      'hud-controls',
+    ]);
+    expect(layout.boardWidth).toBeLessThanOrEqual(360 - 24);
+    expect(layout.boardWidth).toBeGreaterThanOrEqual(360 * 0.92);
+    const directionOverlay = container.querySelector('.direction-overlay');
+    expect(
+      directionOverlay?.parentElement?.classList.contains('board-stage'),
+    ).toBe(true);
   });
 
   it('emits no console.error while rendering states', () => {

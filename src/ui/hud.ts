@@ -1,8 +1,10 @@
 import type { Direction } from '../rules/types';
 import {
   baselineIsoLayout,
+  directionScreenVector,
   tileCenter,
   type IsoLayout,
+  type Point,
 } from '../render/iso';
 import type { GameViewModel } from '../render/viewModel';
 
@@ -29,26 +31,86 @@ export interface HudView {
 }
 
 const DIRECTION_ORDER: readonly Direction[] = ['N', 'E', 'S', 'W'];
-const DIRECTION_LABEL: Readonly<Record<Direction, string>> = {
-  N: '↑ N',
-  E: '→ E',
-  S: '↓ S',
-  W: '← W',
-};
 const DIRECTION_ACCESSIBLE: Readonly<Record<Direction, string>> = {
   N: 'Push North (N)',
   E: 'Push East (E)',
   S: 'Push South (S)',
   W: 'Push West (W)',
 };
-const DIRECTION_OFFSET: Readonly<
-  Record<Direction, { readonly dx: number; readonly dy: number }>
-> = {
-  N: { dx: 0, dy: -28 },
-  E: { dx: 34, dy: 0 },
-  S: { dx: 0, dy: 28 },
-  W: { dx: -34, dy: 0 },
-};
+const DIRECTION_BUTTON_SIZE = 48;
+const DIRECTION_BUTTON_HALF = DIRECTION_BUTTON_SIZE / 2;
+/**
+ * Distance from the target tile center to each direction button center along
+ * its isometric axis. The 2:1 projection puts adjacent centers ~57 px apart
+ * (2 * 64 / sqrt(5)), so the 48×48 buttons stay disjoint with a clear gap.
+ */
+const DIRECTION_RADIUS = 64;
+const ARROW_GLYPHS = ['→', '↘', '↓', '↙', '←', '↖', '↑', '↗'] as const;
+
+function directionArrowGlyph(layout: IsoLayout, direction: Direction): string {
+  const vector = directionScreenVector(layout, direction);
+  const angle = Math.atan2(vector.y, vector.x);
+  const index = Math.round(angle / (Math.PI / 4));
+  return ARROW_GLYPHS[((index % 8) + 8) % 8] ?? '→';
+}
+
+/**
+ * Compute non-overlapping direction button centers around the target tile.
+ * The whole cluster is clamped as a unit so relative spacing never collapses
+ * near board edges.
+ */
+function directionButtonCenters(
+  layout: IsoLayout,
+  targetCenter: Point,
+): Readonly<Record<Direction, Point>> {
+  const raw = {} as Record<Direction, Point>;
+  for (const direction of DIRECTION_ORDER) {
+    const vector = directionScreenVector(layout, direction);
+    raw[direction] = {
+      x: targetCenter.x + vector.x * DIRECTION_RADIUS,
+      y: targetCenter.y + vector.y * DIRECTION_RADIUS,
+    };
+  }
+  const xs = DIRECTION_ORDER.map((direction) => raw[direction].x);
+  const ys = DIRECTION_ORDER.map((direction) => raw[direction].y);
+  const minX = Math.min(...xs) - DIRECTION_BUTTON_HALF;
+  const maxX = Math.max(...xs) + DIRECTION_BUTTON_HALF;
+  const minY = Math.min(...ys) - DIRECTION_BUTTON_HALF;
+  const maxY = Math.max(...ys) + DIRECTION_BUTTON_HALF;
+
+  let shiftX = 0;
+  if (maxX - minX >= layout.canvasWidth) {
+    shiftX = layout.canvasWidth / 2 - (minX + maxX) / 2;
+  } else {
+    if (minX + shiftX < 0) {
+      shiftX = -minX;
+    }
+    if (maxX + shiftX > layout.canvasWidth) {
+      shiftX = layout.canvasWidth - maxX;
+    }
+  }
+
+  let shiftY = 0;
+  if (maxY - minY >= layout.canvasHeight) {
+    shiftY = layout.canvasHeight / 2 - (minY + maxY) / 2;
+  } else {
+    if (minY + shiftY < 0) {
+      shiftY = -minY;
+    }
+    if (maxY + shiftY > layout.canvasHeight) {
+      shiftY = layout.canvasHeight - maxY;
+    }
+  }
+
+  const centers = {} as Record<Direction, Point>;
+  for (const direction of DIRECTION_ORDER) {
+    centers[direction] = {
+      x: raw[direction].x + shiftX,
+      y: raw[direction].y + shiftY,
+    };
+  }
+  return centers;
+}
 
 function applyMinTarget(element: HTMLElement, size = 44): void {
   element.style.minWidth = `${size}px`;
@@ -65,10 +127,6 @@ function makeElement<K extends keyof HTMLElementTagNameMap>(
     element.className = className;
   }
   return element;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
 }
 
 export function mountHud(
@@ -296,8 +354,9 @@ export function mountHud(
       view.targeting.targetCoord !== null
     ) {
       const center = tileCenter(layout, view.targeting.targetCoord);
+      const centers = directionButtonCenters(layout, center);
       for (const direction of DIRECTION_ORDER) {
-        const offset = DIRECTION_OFFSET[direction];
+        const position = centers[direction];
         const button = makeElement(doc, 'button', 'direction-btn');
         button.type = 'button';
         button.dataset.direction = direction;
@@ -305,25 +364,18 @@ export function mountHud(
           view.terminal.locked ||
           !view.targeting.directions.includes(direction);
         button.setAttribute('aria-label', DIRECTION_ACCESSIBLE[direction]);
-        button.textContent = DIRECTION_LABEL[direction];
+        const glyph = directionArrowGlyph(layout, direction);
+        button.textContent = `${glyph} ${direction}`;
         button.disabled = disabled;
         button.setAttribute('aria-disabled', String(disabled));
         button.classList.toggle('is-disabled', disabled);
-        applyMinTarget(button, 48);
-        button.style.width = '48px';
-        button.style.height = '48px';
+        applyMinTarget(button, DIRECTION_BUTTON_SIZE);
+        button.style.width = `${DIRECTION_BUTTON_SIZE}px`;
+        button.style.height = `${DIRECTION_BUTTON_SIZE}px`;
         button.style.position = 'absolute';
         button.style.pointerEvents = 'auto';
-        button.style.left = `${clamp(
-          center.x + offset.dx,
-          24,
-          layout.canvasWidth - 24,
-        )}px`;
-        button.style.top = `${clamp(
-          center.y + offset.dy,
-          24,
-          layout.canvasHeight - 24,
-        )}px`;
+        button.style.left = `${position.x}px`;
+        button.style.top = `${position.y}px`;
         button.style.transform = 'translate(-50%, -50%)';
         button.addEventListener('click', () =>
           handlers.onChooseDirection(direction),

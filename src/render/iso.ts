@@ -1,5 +1,5 @@
-import { BOARD_SIZE } from '../rules/geometry';
-import type { Coord } from '../rules/types';
+import { BOARD_SIZE, DIRECTION_DELTAS } from '../rules/geometry';
+import type { Coord, Direction } from '../rules/types';
 
 /**
  * Pure isometric projection and picking geometry for the 5×5 board.
@@ -119,6 +119,30 @@ export function tileCenter(layout: IsoLayout, coord: Coord): Point {
 }
 
 export const projectTile = tileCenter;
+
+/**
+ * Unit vector in CSS-pixel screen space pointing from a tile toward its
+ * neighbor in the supplied board direction (e.g. N is y+1 in board space,
+ * which projects down-left on the isometric board).
+ */
+export function directionScreenVector(
+  layout: IsoLayout,
+  direction: Direction,
+): Point {
+  const delta = DIRECTION_DELTAS[direction];
+  const origin = tileCenter(layout, { x: 3, y: 3 });
+  const neighbor = tileCenter(layout, {
+    x: 3 + delta.x,
+    y: 3 + delta.y,
+  });
+  const dx = neighbor.x - origin.x;
+  const dy = neighbor.y - origin.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= 0) {
+    return { x: 0, y: 0 };
+  }
+  return { x: dx / length, y: dy / length };
+}
 
 /** Project a board coordinate to its diamond vertices [top, right, bottom, left]. */
 export function tileVertices(

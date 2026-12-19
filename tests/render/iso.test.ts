@@ -7,6 +7,7 @@ import {
   clientPointToBoardPoint,
   computeCanvasMetrics,
   createIsoLayout,
+  directionScreenVector,
   hitVertices,
   pickTile,
   pickTileFromClient,
@@ -14,7 +15,7 @@ import {
   tileCenter,
   tileVertices,
 } from '../../src/render/iso';
-import { allCoords } from '../../src/rules/geometry';
+import { DIRECTIONS, DIRECTION_DELTAS, allCoords } from '../../src/rules/geometry';
 import type { Coord } from '../../src/rules/types';
 
 describe('isometric baseline geometry (T1)', () => {
@@ -160,6 +161,24 @@ describe('isometric projection and picking (T1)', () => {
     const c = tileCenter(layout, { x: 1, y: 2 });
     const verticalMidpoint = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 };
     expect(pickTile(layout, verticalMidpoint)).toEqual({ x: 1, y: 1 });
+  });
+
+  it('aligns direction screen vectors with projected neighbor tiles', () => {
+    const origin = tileCenter(layout, { x: 3, y: 3 });
+    for (const direction of DIRECTIONS) {
+      const delta = DIRECTION_DELTAS[direction];
+      const neighbor = tileCenter(layout, {
+        x: 3 + delta.x,
+        y: 3 + delta.y,
+      });
+      const expectedDx = neighbor.x - origin.x;
+      const expectedDy = neighbor.y - origin.y;
+      const expectedLength = Math.hypot(expectedDx, expectedDy);
+      const vector = directionScreenVector(layout, direction);
+      expect(vector.x).toBeCloseTo(expectedDx / expectedLength, 6);
+      expect(vector.y).toBeCloseTo(expectedDy / expectedLength, 6);
+      expect(Math.hypot(vector.x, vector.y)).toBeCloseTo(1, 6);
+    }
   });
 });
 
