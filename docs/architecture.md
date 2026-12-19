@@ -8,10 +8,11 @@ current repository state.
 ## Current repository state
 
 The repository contains the design package, a dependency-free Python 3
-reference engine, and a scaffolded TypeScript + Vite browser shell. The shell
-mounts static placeholder content only; the TypeScript rules engine, content,
-gameplay UI, renderer, audio, and PWA service worker are still deferred to later
-stages.
+reference engine, the pure TypeScript rules engine under `src/rules/`, and a
+scaffolded TypeScript + Vite browser shell. The shell mounts static placeholder
+content only; level content and Stage 3 content/oracle parity validation,
+gameplay UI, Stage 4 rendering, audio, and the PWA service worker are still
+deferred to later stages.
 
 | Area | Files | Contract |
 |---|---|---|
@@ -19,8 +20,9 @@ stages.
 | Reference rules engine | `tools/sim.py` | State model, movement, Bolt/Gale/Swap/Ward, push priority, sequential enemy phase, Spitter LOS |
 | Level content and tests | `tools/levels_data.py`, `tools/levels.py`, `tools/verify.py` | Canonical L1–L5 data; action notation `M/B/G/X/W/E`; exact ghost preview; replays all five 3★ walkthroughs |
 | Solver | `tools/solver.py` | Breadth-first turn solver used for small-squad verification (L1–L2) |
+| Browser rules engine | `src/rules/*.ts`, `tests/rules/` | Pure, immutable, DOM-free TypeScript rules core (R1 mechanics, R2 preview, R5 stars); shared enemy-phase resolver; ordered events/intents; unit, fuzz, and purity tests |
 | Browser shell | `index.html`, `src/main.ts`, `src/shell.ts`, `src/styles.css` | Static placeholder mount into `#app`; no gameplay calls, network requests, or `localStorage` writes |
-| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tests/` | Strict TypeScript + Vite build; ESLint + typescript-eslint; Vitest (jsdom for shell); base-path and build-output tests |
+| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tests/` | Strict TypeScript + Vite build; ESLint + typescript-eslint; Vitest (jsdom for shell, node for rules); base-path, build-output, and rules tests |
 | Project docs | `docs/README.md`, `docs/project-context.md`, `docs/requirements/` | Overview, factory context, living requirements |
 | Pages preview / deploy | `site/index.html`, `.github/workflows/pages.yml` | Workflow builds and deploys `dist/` now that `package.json` exists; `site/index.html` remains only as the legacy fallback |
 | Factory hooks | `scripts/factory/checks.sh`, `scripts/factory/e2e.sh`, `scripts/factory/post_merge.sh` | `checks.sh` auto-detects npm `test`/`lint` and runs `tools/verify.py`; `e2e.sh` skips because no `e2e` script exists yet; `post_merge.sh` dispatches Pages after auto-merge |
@@ -33,20 +35,50 @@ stages.
 ## Browser architecture (v1)
 
 See `docs/gdd.md` §10 for full details and budgets. The planned module layout
-is below; of these paths, only `src/main.ts` and `src/shell.ts` exist today.
+is below; of these paths, `src/main.ts`, `src/shell.ts`, and the pure
+`src/rules/` engine exist today. Stage 3 content/oracle parity
+(`src/content/`) and Stage 4 rendering (`src/render/`), along with `state/`,
+`ui/`, `audio/`, and `sw.ts`, remain explicitly deferred.
 
 ```
 src/
-  rules/     pure TypeScript engine: geometry, spells, push, enemyPhase, preview, stars
-  content/   L1–L5 JSON + schema/ID validation at build time
+  rules/     pure TypeScript engine: types, geometry, push, spells, enemyPhase, engine, preview, stars
+  content/   L1–L5 JSON + schema/ID validation at build time (Stage 3, deferred)
   state/     immutable snapshots, undoStack, rewind charges, localStorage persistence
-  render/    fixed isometric PixiJS/Canvas2D board, sprites, VFX, reduced-motion variants
+  render/    fixed isometric PixiJS/Canvas2D board, sprites, VFX, reduced-motion variants (Stage 4, deferred)
   ui/        HUD, squad chips, spell tray, overlays, rules ledger, coach marks
   audio/     Web Audio SFX/music manager, mute, unlock-on-first-gesture
   main.ts    bootstrap + input/render loops (currently mounts the static shell)
   shell.ts   static placeholder shell rendered into #app
   sw.ts      service-worker precache (future PWA stage)
 ```
+
+### Implemented rules engine (`src/rules/`)
+
+- **Modules:** `types.ts` (immutable state, actions, events, enemy intents,
+  results, star results), `geometry.ts` (coordinates, bounds, Manhattan
+  distance, directions, unit lookups, BFS Move reachability), `push.ts` (§5.7
+  push priority), `spells.ts` (Bolt, Gale, Swap, Ward legality and effects),
+  `enemyPhase.ts` (ordering, greedy movement, Spitter LOS, sequential
+  resolution, next-player-turn transition), `engine.ts` (public action/turn-flow
+  reducer), `preview.ts` (exact ghost preview), and `stars.ts` (independent
+  star checks).
+- **Pure contract:** every function is deterministic, DOM-free, storage-free,
+  RNG-free, and never mutates its inputs; actions return a discriminated
+  `{ ok: true, state, events }` or `{ ok: false, state, code, error }` result
+  with no partial state changes on rejection. Production rules modules import
+  only other modules inside `src/rules/`; `tests/rules/purity.test.ts` enforces
+  this at the source level.
+- **Shared resolver and trace:** End Turn and `preview(state)` both call the
+  same `resolveEnemyPhase` implementation, so the ordered `MOVE` / `SMASH` /
+  `SPIT` / `BLOCKED` / `STUCK` intent descriptors, actual `totalCoreDamage`,
+  events, and final state match resolution exactly. Player actions and enemy
+  actions emit ordered typed events for animation and tests.
+- **Tests:** `tests/rules/` covers geometry/movement, push branches, every
+  spell, enemy ordering/greedy/LOS, turn flow and terminal stops, star
+  combinations, a fixed-seed legal-state preview-equals-resolution fuzz
+  corpus, and source purity. Stage 3 content/oracle parity against the Python
+  reference and Stage 4 rendering are still deferred.
 
 ### Renderer decision
 
@@ -90,10 +122,11 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
 
 ### Module boundaries and dependency direction
 
-- **`src/rules/`** is a leaf module: pure TypeScript, DOM-free, and
+- **`src/rules/`** is a leaf module: pure TypeScript, DOM-free, immutable, and
   deterministic (no `Math.random()`). It owns state types, geometry, spells,
-  push resolution, enemy phase, preview, and star evaluation. It must not import
-  `content/`, `state/`, `render/`, `ui/`, or `audio/`.
+  push resolution, enemy phase, the `engine.ts` public action/turn-flow entry
+  point, preview, and star evaluation. It must not import `content/`, `state/`,
+  `render/`, `ui/`, or `audio/`, nor anything outside `src/rules/`.
 - **`src/content/`** holds validated level data and schema validation. It may
   depend on `rules/` types/validators, but never on `state/`, `render/`, `ui/`,
   or `audio/`.
@@ -137,12 +170,14 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
 
 ### Planned gameplay contracts (v1)
 
-- **Rules core (`src/rules/`)** is DOM-free and deterministic. The UI dispatches
-  actions and receives new state + animation events. The Node unit suite and
-  fuzz tests will verify legality, collisions, enemy ordering, LOS, stars, and
-  preview-equals-resolution.
-- **Ghost preview** is a clone of the current state run through the same enemy
-  phase resolver; the End Turn badge and intent overlay consume its output.
+- **Rules core (`src/rules/`)** is DOM-free, immutable, and deterministic. The
+  UI dispatches actions through `engine.ts` and receives new state plus ordered
+  events for animation. Unit tests, the fixed-seed preview-equals-resolution
+  fuzz corpus, and the source purity scan under `tests/rules/` verify legality,
+  collisions, enemy ordering, LOS, stars, and preview exactness.
+- **Ghost preview** runs the same enemy-phase resolver used by End Turn on the
+  current state without mutating it; the End Turn badge and intent overlay
+  consume its ordered descriptors, `totalCoreDamage`, and final state.
 - **Undo** uses per-action snapshots for the current player turn. **Rewind**
   restores the start of the latest completed player turn (or the defeat turn
   from the Defeat screen), costs one of two charges per attempt, and never

@@ -26,11 +26,13 @@ deterministic, and each level is a 2–3 turn puzzle.
 
 The repository contains the design package, a dependency-free Python 3.10+
 reference rules engine under `tools/` that verifies the rules and all five 3★
-walkthroughs, and a scaffolded TypeScript (strict) + Vite browser shell
-(`index.html`, `src/main.ts`, `src/shell.ts`, `src/styles.css`) that mounts
-static placeholder content into `#app`. The shell makes no gameplay calls,
-network requests, or `localStorage` writes. Rules, content, gameplay UI,
-renderer, audio, and PWA layers are not yet implemented.
+walkthroughs, a pure TypeScript rules engine under `src/rules/` (R1 rules, R2
+ghost preview, R5 star evaluation), and a scaffolded TypeScript (strict) +
+Vite browser shell (`index.html`, `src/main.ts`, `src/shell.ts`,
+`src/styles.css`) that mounts static placeholder content into `#app`. The shell
+makes no gameplay calls, network requests, or `localStorage` writes. Level
+content (including Stage 3 content/oracle parity), gameplay UI, renderer
+(Stage 4), audio, and PWA layers are not yet implemented.
 
 | Tool | Purpose |
 |---|---|
@@ -57,7 +59,7 @@ VITE_BASE_PATH=/wizbreach/ npm run build
 |---|---|
 | `npm run dev` | Start the Vite dev server |
 | `npm run preview` | Preview the production build |
-| `npm test` | Run Vitest (base path, build output, shell mount) |
+| `npm test` | Run Vitest (base path, build output, shell mount, rules engine) |
 | `npm run lint` | Run ESLint with typescript-eslint |
 | `npm run typecheck` | Run `tsc --noEmit` |
 | `npm run build` | Typecheck and build `dist/` via Vite (`tsc --noEmit && vite build`) |
@@ -83,8 +85,10 @@ renderer and Canvas2D as fallback, a hand-written PWA service worker (with a
 build-generated precache manifest and versioned caches; registration after the
 app shell loads without blocking render), and `localStorage` persistence; no
 backend. These are recorded as architecture decisions in
-[docs/architecture.md](docs/architecture.md); the scaffold currently contains
-only the static shell.
+[docs/architecture.md](docs/architecture.md); the current tree contains the
+static shell plus the pure, DOM-free, immutable rules engine under `src/rules/`
+(with tests under `tests/rules/`), while content, gameplay UI, renderer,
+audio, and PWA work remain deferred.
 
 It is published as a static GitHub Pages project site at
 **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`). Vite `base`

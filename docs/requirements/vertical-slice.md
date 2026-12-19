@@ -1,9 +1,11 @@
 # Vertical slice requirements
 
-**Status:** Design baseline checked in and browser shell scaffolded
-(TypeScript + Vite). The Python reference engine under `tools/` remains the
-executable spec for rules and walkthroughs; gameplay rules, content, renderer,
-UI, audio, and PWA layers are not yet implemented.
+**Status:** Design baseline checked in, browser shell scaffolded
+(TypeScript + Vite), and the pure TypeScript rules engine implemented under
+`src/rules/` (R1 rules, R2 preview contract, and R5 star evaluation). The
+Python reference engine under `tools/` remains the executable spec for rules
+and walkthroughs; content, renderer, UI, audio, and PWA layers are not yet
+implemented.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -80,6 +82,12 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
   `package-lock.json`, and tests under `tests/`. `npm test`, `npm run lint`,
   `npm run typecheck`, and `npm run build` pass; both `/wizbreach/` and relative
   `./` builds emit loadable `dist/` shells.
+- Done: pure TypeScript rules engine under `src/rules/` implements R1 rules
+  (immutable state/action APIs, geometry and BFS move reachability, Bolt, Gale,
+  Swap, Ward, §5.7 push/collision resolution, sequential enemy phase, Spitter
+  LOS, turn flow), the R2 exact ghost preview from the shared enemy-phase
+  resolver, and R5 star evaluation, with unit, fixed-seed preview-fuzz, and
+  source-purity tests under `tests/rules/`.
 - Done: public repo with GitHub Pages enabled (Actions workflow
   `.github/workflows/pages.yml`, post-merge dispatch). Because `package.json`
   exists, Pages now installs dependencies, runs `npm run build`, and deploys
@@ -95,6 +103,6 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
 - Done: epic/roadmap workflow layer (Epic issue template, `factory:epic` label,
   `/factory roadmap`, `/factory materialize`, read-only Roadmap Planner,
   idempotent child-issue materialization, normal-flow guards for epics).
-- Not started: TypeScript rules engine (`src/rules/`), level content
-  (`src/content/`), game state/persistence, gameplay UI, renderer, audio,
-  art/audio assets, PWA service worker, and Playwright E2E checks.
+- Not started: level content (`src/content/`) and Stage 3 content/oracle
+  parity validation, game state/persistence, gameplay UI, renderer (Stage 4),
+  audio, art/audio assets, PWA service worker, and Playwright E2E checks.
