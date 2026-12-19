@@ -1,8 +1,15 @@
 import { unitAt } from '../rules/geometry';
-import type { Coord, Direction, ActionResult } from '../rules/types';
+import type {
+  Coord,
+  Direction,
+  ActionResult,
+  Spell,
+} from '../rules/types';
 import {
   buildViewModel,
   legalGaleDirections,
+  legalSwapTargets,
+  legalWardTiles,
   type GameViewModel,
   type TargetingMode,
 } from '../render/viewModel';
@@ -12,16 +19,25 @@ import {
 } from '../state/store';
 
 /**
- * Tap/input state machine for the minimal L1 slice.
+ * Tap/input state machine for the Stage 5 gameplay layer.
  *
- * The controller owns UI selection/targeting state only. Every gameplay
+ * The controller owns UI selection/targeting/drag state only. Every gameplay
  * transition is dispatched to the store (and therefore to the pure rules
- * engine); disabled controls and illegal taps never dispatch.
+ * engine); disabled controls, illegal taps, and Undo/Rewind guards never
+ * dispatch. Undo/Rewind history and charge semantics are deferred to Stage 6.
  */
+
+export interface GaleDragState {
+  readonly active: boolean;
+  readonly wizard: string | null;
+  readonly targetId: string | null;
+  readonly direction: Direction | null;
+}
 
 export interface ControllerState {
   readonly selectedWizard: string | null;
   readonly targeting: TargetingMode | null;
+  readonly galeDrag: GaleDragState;
 }
 
 export type ControllerListener = (controller: GameController) => void;
@@ -32,29 +48,78 @@ export interface GameController {
   getViewModel(): GameViewModel;
   subscribe(listener: ControllerListener): () => void;
   selectWizard(name: string): boolean;
-  selectSpell(spell: 'Bolt' | 'Gale'): boolean;
+  selectSpell(spell: Spell): boolean;
   tapTile(coord: Coord): boolean;
   chooseDirection(direction: Direction): boolean;
+  startGaleDrag(coord: Coord): boolean;
+  updateGaleDrag(coord: Coord): Direction | null;
+  endGaleDrag(): boolean;
+  cancelGaleDrag(): boolean;
   cancel(): boolean;
   endTurn(): ActionResult | null;
+  undo(): boolean;
+  rewind(): boolean;
+  setLabels(enabled: boolean): void;
 }
 
 export interface CreateControllerOptions {
   readonly store?: GameStore;
+  readonly labels?: boolean;
 }
+
+const NO_DRAG: GaleDragState = {
+  active: false,
+  wizard: null,
+  targetId: null,
+  direction: null,
+};
 
 function isTargetingSpell(
   targeting: TargetingMode | null,
-  spell: 'Bolt' | 'Gale',
+  spell: Spell,
   wizard: string | null,
 ): boolean {
   if (!targeting || wizard === null || targeting.wizard !== wizard) {
     return false;
   }
-  if (spell === 'Bolt') {
-    return targeting.kind === 'bolt';
+  switch (spell) {
+    case 'Bolt':
+      return targeting.kind === 'bolt';
+    case 'Gale':
+      return (
+        targeting.kind === 'gale-target' ||
+        targeting.kind === 'gale-direction'
+      );
+    case 'Swap':
+      return targeting.kind === 'swap';
+    case 'Ward':
+      return targeting.kind === 'ward';
   }
-  return targeting.kind === 'gale-target' || targeting.kind === 'gale-direction';
+}
+
+function targetingForSpell(spell: Spell, wizard: string): TargetingMode {
+  switch (spell) {
+    case 'Bolt':
+      return { kind: 'bolt', wizard };
+    case 'Gale':
+      return { kind: 'gale-target', wizard };
+    case 'Swap':
+      return { kind: 'swap', wizard };
+    case 'Ward':
+      return { kind: 'ward', wizard };
+  }
+}
+
+function inferDirection(from: Coord, to: Coord): Direction | null {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (dx === 0 && dy === 0) {
+    return null;
+  }
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx > 0 ? 'E' : 'W';
+  }
+  return dy > 0 ? 'N' : 'S';
 }
 
 export function createController(
@@ -65,6 +130,8 @@ export function createController(
   let selectedWizard: string | null =
     store.level.squad.find((name) => initialState.wizards[name]) ?? null;
   let targeting: TargetingMode | null = null;
+  let galeDrag: GaleDragState = NO_DRAG;
+  let labels = options.labels === true;
   const listeners = new Set<ControllerListener>();
 
   const emit = (): void => {
@@ -77,7 +144,17 @@ export function createController(
     buildViewModel(store.getState(), store.level, {
       selectedWizard,
       targeting,
+      galePreviewDirection:
+        targeting?.kind === 'gale-direction' && galeDrag.active
+          ? galeDrag.direction
+          : null,
+      labels,
     });
+
+  const clearTargeting = (): void => {
+    targeting = null;
+    galeDrag = NO_DRAG;
+  };
 
   const selectWizard = (name: string): boolean => {
     if (store.isLocked()) {
@@ -95,17 +172,17 @@ export function createController(
       return false;
     }
     selectedWizard = name;
-    targeting = null;
+    clearTargeting();
     emit();
     return true;
   };
 
-  const selectSpell = (spell: 'Bolt' | 'Gale'): boolean => {
+  const selectSpell = (spell: Spell): boolean => {
     if (store.isLocked() || selectedWizard === null) {
       return false;
     }
     if (isTargetingSpell(targeting, spell, selectedWizard)) {
-      targeting = null;
+      clearTargeting();
       emit();
       return true;
     }
@@ -114,15 +191,15 @@ export function createController(
     if (!card || card.disabled || !card.available) {
       return false;
     }
-    targeting =
-      spell === 'Bolt'
-        ? { kind: 'bolt', wizard: selectedWizard }
-        : { kind: 'gale-target', wizard: selectedWizard };
+    targeting = targetingForSpell(spell, selectedWizard);
+    galeDrag = NO_DRAG;
     emit();
     return true;
   };
 
-  const dispatchAction = (action: Parameters<GameStore['dispatch']>[0]): boolean => {
+  const dispatchAction = (
+    action: Parameters<GameStore['dispatch']>[0],
+  ): boolean => {
     const result = store.dispatch(action);
     return result.ok;
   };
@@ -136,6 +213,53 @@ export function createController(
     const current = targeting;
 
     if (current !== null) {
+      if (current.kind === 'swap') {
+        if (occupant === null) {
+          clearTargeting();
+          emit();
+          return true;
+        }
+        const targetId =
+          occupant.kind === 'wizard' ? occupant.wizard : occupant.enemyId;
+        const legalTargets = legalSwapTargets(state, current.wizard);
+        if (!legalTargets.includes(targetId)) {
+          return false;
+        }
+        const ok = dispatchAction({
+          type: 'swap',
+          wizard: current.wizard,
+          target: targetId,
+        });
+        if (!ok) {
+          return false;
+        }
+        clearTargeting();
+        emit();
+        return true;
+      }
+
+      if (current.kind === 'ward') {
+        const legalTiles = legalWardTiles(state, current.wizard);
+        if (
+          !legalTiles.some(
+            (tile) => tile.x === coord.x && tile.y === coord.y,
+          )
+        ) {
+          return false;
+        }
+        const ok = dispatchAction({
+          type: 'ward',
+          wizard: current.wizard,
+          tile: { x: coord.x, y: coord.y },
+        });
+        if (!ok) {
+          return false;
+        }
+        clearTargeting();
+        emit();
+        return true;
+      }
+
       if (
         occupant !== null &&
         occupant.kind === 'wizard' &&
@@ -161,7 +285,7 @@ export function createController(
             if (!ok) {
               return false;
             }
-            targeting = null;
+            clearTargeting();
             emit();
             return true;
           }
@@ -170,11 +294,12 @@ export function createController(
             wizard: current.wizard,
             targetId: occupant.enemyId,
           };
+          galeDrag = NO_DRAG;
           emit();
           return true;
         }
         if (occupant === null) {
-          targeting = null;
+          clearTargeting();
           emit();
           return true;
         }
@@ -193,11 +318,12 @@ export function createController(
             wizard: current.wizard,
             targetId: occupant.enemyId,
           };
+          galeDrag = NO_DRAG;
           emit();
           return true;
         }
         if (occupant === null) {
-          targeting = null;
+          clearTargeting();
           emit();
           return true;
         }
@@ -237,7 +363,11 @@ export function createController(
   };
 
   const chooseDirection = (direction: Direction): boolean => {
-    if (store.isLocked() || targeting === null || targeting.kind !== 'gale-direction') {
+    if (
+      store.isLocked() ||
+      targeting === null ||
+      targeting.kind !== 'gale-direction'
+    ) {
       return false;
     }
     const current = targeting;
@@ -258,7 +388,144 @@ export function createController(
     if (!ok) {
       return false;
     }
-    targeting = null;
+    clearTargeting();
+    emit();
+    return true;
+  };
+
+  const startGaleDrag = (coord: Coord): boolean => {
+    if (
+      store.isLocked() ||
+      targeting === null ||
+      (targeting.kind !== 'gale-target' &&
+        targeting.kind !== 'gale-direction')
+    ) {
+      return false;
+    }
+    const state = store.getState();
+    const occupant = unitAt(state, coord);
+    if (occupant === null || occupant.kind !== 'enemy') {
+      return false;
+    }
+    const wizard = targeting.wizard;
+    const legalTargets = legalGaleDirections(
+      state,
+      wizard,
+      occupant.enemyId,
+    );
+    const view = getViewModel();
+    const card = view.spells.find((item) => item.spell === 'Gale');
+    if (
+      !card ||
+      !card.legalTargets.includes(occupant.enemyId) ||
+      legalTargets.length === 0
+    ) {
+      return false;
+    }
+    targeting = {
+      kind: 'gale-direction',
+      wizard,
+      targetId: occupant.enemyId,
+    };
+    galeDrag = {
+      active: true,
+      wizard,
+      targetId: occupant.enemyId,
+      direction: null,
+    };
+    emit();
+    return true;
+  };
+
+  const updateGaleDrag = (coord: Coord): Direction | null => {
+    if (
+      store.isLocked() ||
+      !galeDrag.active ||
+      targeting === null ||
+      targeting.kind !== 'gale-direction'
+    ) {
+      return null;
+    }
+    const state = store.getState();
+    const target = state.enemies.find(
+      (enemy) => enemy.id === galeDrag.targetId && enemy.hp > 0,
+    );
+    if (!target) {
+      clearTargeting();
+      emit();
+      return null;
+    }
+    const inferred = inferDirection(
+      { x: target.x, y: target.y },
+      coord,
+    );
+    let direction: Direction | null = null;
+    if (inferred !== null) {
+      const legal = legalGaleDirections(
+        state,
+        galeDrag.wizard,
+        galeDrag.targetId,
+      );
+      direction = legal.includes(inferred) ? inferred : null;
+    }
+    if (galeDrag.direction !== direction) {
+      galeDrag = { ...galeDrag, direction };
+      emit();
+    }
+    return direction;
+  };
+
+  const endGaleDrag = (): boolean => {
+    if (
+      store.isLocked() ||
+      !galeDrag.active ||
+      targeting === null ||
+      targeting.kind !== 'gale-direction'
+    ) {
+      galeDrag = NO_DRAG;
+      return false;
+    }
+    const wizard = targeting.wizard;
+    const targetId = targeting.targetId;
+    const direction = galeDrag.direction;
+    if (direction === null) {
+      // Dragged back to center or released without a legal direction: cancel.
+      clearTargeting();
+      emit();
+      return false;
+    }
+    const legalDirections = legalGaleDirections(
+      store.getState(),
+      wizard,
+      targetId,
+    );
+    if (!legalDirections.includes(direction)) {
+      galeDrag = NO_DRAG;
+      emit();
+      return false;
+    }
+    const ok = dispatchAction({
+      type: 'gale',
+      wizard,
+      target: targetId,
+      direction,
+    });
+    if (!ok) {
+      return false;
+    }
+    clearTargeting();
+    emit();
+    return true;
+  };
+
+  const cancelGaleDrag = (): boolean => {
+    if (store.isLocked()) {
+      return false;
+    }
+    if (!galeDrag.active && targeting?.kind !== 'gale-direction') {
+      return false;
+    }
+    clearTargeting();
     emit();
     return true;
   };
@@ -267,7 +534,7 @@ export function createController(
     if (store.isLocked() || targeting === null) {
       return false;
     }
-    targeting = null;
+    clearTargeting();
     emit();
     return true;
   };
@@ -277,7 +544,7 @@ export function createController(
       return null;
     }
     const hadTargeting = targeting !== null;
-    targeting = null;
+    clearTargeting();
     const result = store.dispatch({ type: 'endTurn' });
     if (result.ok || hadTargeting) {
       emit();
@@ -285,9 +552,20 @@ export function createController(
     return result;
   };
 
+  const undo = (): boolean => false;
+  const rewind = (): boolean => false;
+
+  const setLabels = (enabled: boolean): void => {
+    if (labels === enabled) {
+      return;
+    }
+    labels = enabled;
+    emit();
+  };
+
   const controller: GameController = {
     store,
-    getState: () => ({ selectedWizard, targeting }),
+    getState: () => ({ selectedWizard, targeting, galeDrag }),
     getViewModel,
     subscribe(listener: ControllerListener): () => void {
       listeners.add(listener);
@@ -299,8 +577,15 @@ export function createController(
     selectSpell,
     tapTile,
     chooseDirection,
+    startGaleDrag,
+    updateGaleDrag,
+    endGaleDrag,
+    cancelGaleDrag,
     cancel,
     endTurn,
+    undo,
+    rewind,
+    setLabels,
   };
 
   return controller;

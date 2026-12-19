@@ -1,6 +1,7 @@
 import { applyAction } from '../rules/engine';
 import {
   DIRECTIONS,
+  allCoords,
   formatCoord,
   parseCoord,
   reachableTiles,
@@ -17,9 +18,14 @@ import type {
   Spell,
   StarEvaluation,
 } from '../rules/types';
+import {
+  SPELL_REFERENCE,
+  formatShareString,
+  starGlyphs,
+} from '../content/reference';
 
 /**
- * Pure, DOM-free selectors for the minimal Stage 4 gameplay slice.
+ * Pure, DOM-free selectors for the browser gameplay layer.
  *
  * Every legality/availability decision comes from the rules engine helpers or
  * read-only `applyAction` trials, and every prediction comes from `preview`.
@@ -34,11 +40,19 @@ export interface LevelMeta {
 export type TargetingMode =
   | { readonly kind: 'bolt'; readonly wizard: string }
   | { readonly kind: 'gale-target'; readonly wizard: string }
-  | { readonly kind: 'gale-direction'; readonly wizard: string; readonly targetId: string };
+  | {
+      readonly kind: 'gale-direction';
+      readonly wizard: string;
+      readonly targetId: string;
+    }
+  | { readonly kind: 'swap'; readonly wizard: string }
+  | { readonly kind: 'ward'; readonly wizard: string };
 
 export interface ViewSelection {
   readonly selectedWizard: string | null;
   readonly targeting: TargetingMode | null;
+  readonly galePreviewDirection?: Direction | null;
+  readonly labels?: boolean;
 }
 
 export interface BoardEntityView {
@@ -55,6 +69,8 @@ export interface BoardEntityView {
   readonly moved: boolean | null;
   readonly cast: boolean | null;
   readonly actionsRemaining: number;
+  readonly idLabel: string | null;
+  readonly showLabel: boolean;
 }
 
 export interface IntentView {
@@ -79,6 +95,7 @@ export interface SpellCardView {
   readonly disabled: boolean;
   readonly reason: string;
   readonly legalTargets: readonly string[];
+  readonly legalTiles: readonly Coord[];
   readonly active: boolean;
 }
 
@@ -94,6 +111,31 @@ export interface SquadChipView {
   readonly label: string;
 }
 
+export type GaleObstacle = 'edge' | 'wall' | 'core' | 'ward' | 'rift' | 'unit';
+
+export interface GaleTrajectoryMarker {
+  readonly coord: Coord;
+  readonly kind: 'path' | 'stop' | 'collision' | 'rift';
+  readonly label: string | null;
+}
+
+export interface GaleTrajectoryView {
+  readonly wizard: string;
+  readonly targetId: string;
+  readonly direction: Direction;
+  readonly legal: boolean;
+  readonly path: readonly Coord[];
+  readonly steps: readonly Coord[];
+  readonly stoppingPoint: Coord | null;
+  readonly collisionCoord: Coord | null;
+  readonly collision: GaleObstacle | null;
+  readonly collisionLabel: string | null;
+  readonly damage: number;
+  readonly rift: boolean;
+  readonly destroyed: boolean;
+  readonly markers: readonly GaleTrajectoryMarker[];
+}
+
 export interface TargetingView {
   readonly kind: TargetingMode['kind'] | null;
   readonly wizard: string | null;
@@ -101,8 +143,10 @@ export interface TargetingView {
   readonly targetCoord: Coord | null;
   readonly legalTargets: readonly string[];
   readonly legalTargetCoords: readonly Coord[];
+  readonly legalTiles: readonly Coord[];
   readonly directions: readonly Direction[];
   readonly disabledDirections: readonly Direction[];
+  readonly trajectory: GaleTrajectoryView | null;
 }
 
 export interface EndTurnView {
@@ -126,9 +170,12 @@ export interface VictoryView {
   readonly won: boolean;
   readonly lost: boolean;
   readonly title: string;
+  readonly levelId: string;
+  readonly levelName: string;
   readonly stars: number;
   readonly maxStars: number;
   readonly starsLabel: string;
+  readonly starsText: string;
   readonly starsAccessibleLabel: string;
   readonly turn: number;
   readonly par: number;
@@ -136,6 +183,8 @@ export interface VictoryView {
   readonly coreHp: number;
   readonly coreMax: number;
   readonly coreSummary: string;
+  readonly rewinds: number;
+  readonly shareString: string;
 }
 
 export interface CoreHealthView {
@@ -163,6 +212,8 @@ export interface GameViewModel {
   readonly entities: readonly BoardEntityView[];
   readonly legalMoves: readonly Coord[];
   readonly targeting: TargetingView;
+  readonly galeTrajectory: GaleTrajectoryView | null;
+  readonly labels: boolean;
   readonly intentList: readonly IntentView[];
   readonly endTurn: EndTurnView;
   readonly walls: readonly Coord[];
@@ -176,27 +227,6 @@ export interface GameViewModel {
   readonly victory: VictoryView;
   readonly statusLabel: string;
 }
-
-const SPELL_META: Readonly<
-  Record<
-    'Bolt' | 'Gale',
-    { readonly range: string; readonly description: string; readonly tooltip: string }
-  >
-> = {
-  Bolt: {
-    range: '≤3',
-    description: '1 dmg, no push',
-    tooltip: 'Bolt: 1 damage to any enemy within range 3. No push.',
-  },
-  Gale: {
-    range: '≤3',
-    description: 'Push P=2 (Brute P=1)',
-    tooltip:
-      'Gale: push an enemy within range 3 one tile N/E/S/W. Push budget 2 (Brute 1); collisions deal 1 damage.',
-  },
-};
-
-const SUPPORTED_SPELLS: readonly ('Bolt' | 'Gale')[] = ['Bolt', 'Gale'];
 
 export function legalMoveTiles(
   state: GameState,
@@ -220,10 +250,9 @@ export function legalMoveTiles(
   return coords;
 }
 
-export function legalSpellTargets(
+export function legalSwapTargets(
   state: GameState,
   wizardName: string | null,
-  spell: 'Bolt' | 'Gale',
 ): readonly string[] {
   if (!wizardName || state.won || state.lost) {
     return [];
@@ -231,6 +260,82 @@ export function legalSpellTargets(
   const wizard = state.wizards[wizardName];
   if (!wizard || !state.squad.includes(wizardName)) {
     return [];
+  }
+  const targets: string[] = [];
+  for (const ally of state.squad) {
+    if (ally === wizardName) {
+      continue;
+    }
+    if (
+      applyAction(state, {
+        type: 'swap',
+        wizard: wizardName,
+        target: ally,
+      }).ok
+    ) {
+      targets.push(ally);
+    }
+  }
+  for (const enemy of state.enemies) {
+    if (enemy.hp <= 0) {
+      continue;
+    }
+    if (
+      applyAction(state, {
+        type: 'swap',
+        wizard: wizardName,
+        target: enemy.id,
+      }).ok
+    ) {
+      targets.push(enemy.id);
+    }
+  }
+  return targets;
+}
+
+export function legalWardTiles(
+  state: GameState,
+  wizardName: string | null,
+): readonly Coord[] {
+  if (!wizardName || state.won || state.lost) {
+    return [];
+  }
+  const wizard = state.wizards[wizardName];
+  if (!wizard || !state.squad.includes(wizardName)) {
+    return [];
+  }
+  const tiles: Coord[] = [];
+  for (const coord of allCoords()) {
+    if (
+      applyAction(state, {
+        type: 'ward',
+        wizard: wizardName,
+        tile: coord,
+      }).ok
+    ) {
+      tiles.push(coord);
+    }
+  }
+  return tiles;
+}
+
+export function legalSpellTargets(
+  state: GameState,
+  wizardName: string | null,
+  spell: Spell,
+): readonly string[] {
+  if (!wizardName || state.won || state.lost) {
+    return [];
+  }
+  const wizard = state.wizards[wizardName];
+  if (!wizard || !state.squad.includes(wizardName)) {
+    return [];
+  }
+  if (spell === 'Swap') {
+    return legalSwapTargets(state, wizardName);
+  }
+  if (spell === 'Ward') {
+    return legalWardTiles(state, wizardName).map(formatCoord);
   }
   const targets: string[] = [];
   for (const enemy of state.enemies) {
@@ -276,6 +381,146 @@ export function legalGaleDirections(
         direction,
       }).ok,
   );
+}
+
+function obstacleLabel(obstacle: GaleObstacle): string {
+  switch (obstacle) {
+    case 'edge':
+      return 'Edge −1';
+    case 'wall':
+      return 'Wall −1';
+    case 'core':
+      return 'Core −1';
+    case 'ward':
+      return 'Ward −1';
+    case 'rift':
+      return 'Rift';
+    case 'unit':
+      return 'Collision −1';
+  }
+}
+
+/**
+ * Pure trial ghost trajectory for a Gale direction, derived from the same
+ * read-only `applyAction` used by commit. Returns `legal: false` when the cast
+ * would be rejected.
+ */
+export function buildGaleTrajectory(
+  state: GameState,
+  wizardName: string | null,
+  targetId: string | null,
+  direction: Direction | null,
+): GaleTrajectoryView | null {
+  if (!wizardName || !targetId || !direction) {
+    return null;
+  }
+  const empty: GaleTrajectoryView = {
+    wizard: wizardName,
+    targetId,
+    direction,
+    legal: false,
+    path: [],
+    steps: [],
+    stoppingPoint: null,
+    collisionCoord: null,
+    collision: null,
+    collisionLabel: null,
+    damage: 0,
+    rift: false,
+    destroyed: false,
+    markers: [],
+  };
+  const target = state.enemies.find(
+    (enemy) => enemy.id === targetId && enemy.hp > 0,
+  );
+  if (!target) {
+    return empty;
+  }
+  const result = applyAction(state, {
+    type: 'gale',
+    wizard: wizardName,
+    target: targetId,
+    direction,
+  });
+  if (!result.ok) {
+    return empty;
+  }
+
+  const path: Coord[] = [];
+  let collision: GaleObstacle | null = null;
+  let collisionCoord: Coord | null = null;
+  let damage = 0;
+  let destroyed = false;
+  let rift = false;
+
+  for (const event of result.events) {
+    if (event.type === 'pushStep' && event.enemyId === targetId) {
+      path.push({ x: event.to.x, y: event.to.y });
+    } else if (event.type === 'pushBlocked' && event.enemyId === targetId) {
+      collision = event.obstacle;
+      collisionCoord = { x: event.tile.x, y: event.tile.y };
+    } else if (event.type === 'enemyDamaged' && event.enemyId === targetId) {
+      damage += event.amount;
+    } else if (event.type === 'enemyDied' && event.enemyId === targetId) {
+      destroyed = true;
+      if (event.reason === 'rift') {
+        rift = true;
+        collision = collision ?? 'rift';
+        collisionCoord = collisionCoord ?? { x: event.tile.x, y: event.tile.y };
+      }
+    }
+  }
+
+  const lastPath = path.at(-1);
+  const stoppingPoint: Coord = lastPath
+    ? { x: lastPath.x, y: lastPath.y }
+    : { x: target.x, y: target.y };
+  if (collision === 'edge' && collisionCoord) {
+    // Keep the collision marker on the last in-bounds tile for the renderer.
+    collisionCoord = { x: stoppingPoint.x, y: stoppingPoint.y };
+  }
+
+  const markers: GaleTrajectoryMarker[] = [];
+  for (const coord of path) {
+    markers.push({ coord, kind: 'path', label: null });
+  }
+  if (collision === 'rift' && collisionCoord) {
+    markers.push({
+      coord: collisionCoord,
+      kind: 'rift',
+      label: obstacleLabel('rift'),
+    });
+  } else if (collision && collisionCoord) {
+    markers.push({
+      coord: collisionCoord,
+      kind: 'collision',
+      label: obstacleLabel(collision),
+    });
+  }
+  if (stoppingPoint) {
+    markers.push({
+      coord: stoppingPoint,
+      kind: 'stop',
+      label: damage > 0 ? `−${damage}` : null,
+    });
+  }
+
+  return {
+    wizard: wizardName,
+    targetId,
+    direction,
+    legal: true,
+    path,
+    steps: path,
+    stoppingPoint,
+    collisionCoord,
+    collision,
+    collisionLabel: collision ? obstacleLabel(collision) : null,
+    damage,
+    rift,
+    destroyed,
+    markers,
+  };
 }
 
 function intentLabel(intent: EnemyIntent): string {
@@ -406,6 +651,29 @@ function buildSquad(
   return chips;
 }
 
+function targetingMatchesSpell(
+  targeting: TargetingMode | null,
+  wizardName: string,
+  spell: Spell,
+): boolean {
+  if (!targeting || targeting.wizard !== wizardName) {
+    return false;
+  }
+  switch (spell) {
+    case 'Bolt':
+      return targeting.kind === 'bolt';
+    case 'Gale':
+      return (
+        targeting.kind === 'gale-target' ||
+        targeting.kind === 'gale-direction'
+      );
+    case 'Swap':
+      return targeting.kind === 'swap';
+    case 'Ward':
+      return targeting.kind === 'ward';
+  }
+}
+
 function buildSpells(
   state: GameState,
   wizardName: string | null,
@@ -418,13 +686,12 @@ function buildSpells(
   if (!wizard || !state.squad.includes(wizardName)) {
     return [];
   }
-  const spells = spellsForWizard(wizardName).filter(
-    (spell): spell is 'Bolt' | 'Gale' =>
-      SUPPORTED_SPELLS.includes(spell as 'Bolt' | 'Gale'),
-  );
+  const spells = spellsForWizard(wizardName);
   return spells.map((spell) => {
-    const meta = SPELL_META[spell];
+    const meta = SPELL_REFERENCE[spell];
     const legalTargets = legalSpellTargets(state, wizardName, spell);
+    const legalTiles =
+      spell === 'Ward' ? legalWardTiles(state, wizardName) : [];
     let reason = '';
     if (state.won || state.lost) {
       reason = 'The level has ended.';
@@ -434,13 +701,7 @@ function buildSpells(
       reason = 'No legal target.';
     }
     const available = reason === '';
-    const active =
-      targeting !== null &&
-      targeting.wizard === wizardName &&
-      ((spell === 'Bolt' && targeting.kind === 'bolt') ||
-        (spell === 'Gale' &&
-          (targeting.kind === 'gale-target' ||
-            targeting.kind === 'gale-direction')));
+    const active = targetingMatchesSpell(targeting, wizardName, spell);
     return {
       spell,
       name: spell,
@@ -451,6 +712,7 @@ function buildSpells(
       disabled: !available,
       reason,
       legalTargets,
+      legalTiles,
       active,
     };
   });
@@ -459,6 +721,7 @@ function buildSpells(
 function buildEntities(
   state: GameState,
   selectedWizard: string | null,
+  labels: boolean,
 ): readonly BoardEntityView[] {
   const entities: BoardEntityView[] = [];
   for (const name of state.squad) {
@@ -481,6 +744,8 @@ function buildEntities(
       cast: wizard.cast,
       actionsRemaining:
         (wizard.moved ? 0 : 1) + (wizard.cast ? 0 : 1),
+      idLabel: null,
+      showLabel: false,
     });
   }
   for (const enemy of state.enemies) {
@@ -498,15 +763,29 @@ function buildEntities(
       moved: null,
       cast: null,
       actionsRemaining: 0,
+      idLabel: enemy.id,
+      showLabel: labels,
     });
   }
   return entities;
+}
+
+function coordForUnit(state: GameState, id: string): Coord | null {
+  const wizard = state.wizards[id];
+  if (wizard) {
+    return { x: wizard.x, y: wizard.y };
+  }
+  const enemy = state.enemies.find(
+    (item) => item.id === id && item.hp > 0,
+  );
+  return enemy ? { x: enemy.x, y: enemy.y } : null;
 }
 
 function buildTargeting(
   state: GameState,
   targeting: TargetingMode | null,
   spells: readonly SpellCardView[],
+  galePreviewDirection: Direction | null,
 ): TargetingView {
   const empty: TargetingView = {
     kind: null,
@@ -515,18 +794,20 @@ function buildTargeting(
     targetCoord: null,
     legalTargets: [],
     legalTargetCoords: [],
+    legalTiles: [],
     directions: [],
     disabledDirections: [],
+    trajectory: null,
   };
   if (!targeting) {
     return empty;
   }
-  const coordForTargets = (targetIds: readonly string[]): Coord[] => {
+  const coordsForIds = (ids: readonly string[]): Coord[] => {
     const coords: Coord[] = [];
-    for (const id of targetIds) {
-      const enemy = state.enemies.find((item) => item.id === id);
-      if (enemy) {
-        coords.push({ x: enemy.x, y: enemy.y });
+    for (const id of ids) {
+      const coord = coordForUnit(state, id);
+      if (coord) {
+        coords.push(coord);
       }
     }
     return coords;
@@ -537,14 +818,40 @@ function buildTargeting(
     const card = spells.find((item) => item.spell === spell);
     const legalTargets = card?.legalTargets ?? [];
     return {
+      ...empty,
       kind: targeting.kind,
       wizard: targeting.wizard,
-      targetId: null,
-      targetCoord: null,
       legalTargets,
-      legalTargetCoords: coordForTargets(legalTargets),
-      directions: [],
-      disabledDirections: [],
+      legalTargetCoords: coordsForIds(legalTargets),
+    };
+  }
+
+  if (targeting.kind === 'swap') {
+    const card = spells.find((item) => item.spell === 'Swap');
+    const legalTargets = card?.legalTargets ?? [];
+    return {
+      ...empty,
+      kind: 'swap',
+      wizard: targeting.wizard,
+      legalTargets,
+      legalTargetCoords: coordsForIds(legalTargets),
+    };
+  }
+
+  if (targeting.kind === 'ward') {
+    const card = spells.find((item) => item.spell === 'Ward');
+    const legalTargets = card?.legalTargets ?? [];
+    const legalTiles = card?.legalTiles ?? [];
+    return {
+      ...empty,
+      kind: 'ward',
+      wizard: targeting.wizard,
+      legalTargets,
+      legalTargetCoords: legalTiles.map((tile) => ({
+        x: tile.x,
+        y: tile.y,
+      })),
+      legalTiles,
     };
   }
 
@@ -556,7 +863,16 @@ function buildTargeting(
     targeting.wizard,
     targeting.targetId,
   );
+  const trajectory = galePreviewDirection
+    ? buildGaleTrajectory(
+        state,
+        targeting.wizard,
+        targeting.targetId,
+        galePreviewDirection,
+      )
+    : null;
   return {
+    ...empty,
     kind: 'gale-direction',
     wizard: targeting.wizard,
     targetId: targeting.targetId,
@@ -567,31 +883,46 @@ function buildTargeting(
     disabledDirections: DIRECTIONS.filter(
       (direction) => !directions.includes(direction),
     ),
+    trajectory,
   };
 }
 
 function buildVictory(
   state: GameState,
-  par: number,
+  level: LevelMeta,
   stars: StarEvaluation,
 ): VictoryView {
   const active = state.won || state.lost;
   const filled = state.won ? stars.stars : 0;
+  const turnSummary = `Turn ${state.turn} / Par ${level.par}`;
+  const coreSummary = `Core ${state.coreHp}/${state.coreMax}`;
   return {
     active,
     won: state.won,
     lost: state.lost,
     title: state.won ? 'Victory' : state.lost ? 'Defeat' : '',
+    levelId: level.id,
+    levelName: level.name,
     stars: filled,
     maxStars: 3,
-    starsLabel: `${'★'.repeat(filled)}${'☆'.repeat(3 - filled)}`,
+    starsLabel: `${starGlyphs(filled)}${'☆'.repeat(3 - filled)}`,
+    starsText: `${filled} of 3`,
     starsAccessibleLabel: `${filled} of 3 stars`,
     turn: state.turn,
-    par,
-    turnSummary: `Turn ${state.turn} / Par ${par}`,
+    par: level.par,
+    turnSummary,
     coreHp: state.coreHp,
     coreMax: state.coreMax,
-    coreSummary: `Core ${state.coreHp}/${state.coreMax}`,
+    coreSummary,
+    rewinds: 0,
+    shareString: formatShareString({
+      levelId: level.id,
+      stars: filled,
+      turns: state.turn,
+      coreHp: state.coreHp,
+      coreMax: state.coreMax,
+      rewinds: 0,
+    }),
   };
 }
 
@@ -614,6 +945,12 @@ function statusLabelFor(
   }
   if (targeting?.kind === 'gale-direction') {
     return 'Choose a Gale push direction';
+  }
+  if (targeting?.kind === 'swap') {
+    return 'Select a unit for Swap';
+  }
+  if (targeting?.kind === 'ward') {
+    return 'Select an empty Floor tile for Ward';
   }
   if (selectedWizard) {
     return `${selectedWizard} selected`;
@@ -639,6 +976,14 @@ export function buildViewModel(
     { length: state.coreMax },
     (_, index) => index < state.coreHp,
   );
+  const labels = view.labels === true;
+  const galePreviewDirection = view.galePreviewDirection ?? null;
+  const targeting = buildTargeting(
+    state,
+    view.targeting,
+    spells,
+    galePreviewDirection,
+  );
 
   return {
     levelId: level.id,
@@ -660,9 +1005,11 @@ export function buildViewModel(
     selectedWizard,
     squad: buildSquad(state, selectedWizard),
     spells,
-    entities: buildEntities(state, selectedWizard),
+    entities: buildEntities(state, selectedWizard, labels),
     legalMoves: legalMoveTiles(state, selectedWizard),
-    targeting: buildTargeting(state, view.targeting, spells),
+    targeting,
+    galeTrajectory: targeting.trajectory,
+    labels,
     intentList: buildIntents(previewResult),
     endTurn: endTurnView(previewResult),
     walls: state.walls,
@@ -673,7 +1020,7 @@ export function buildViewModel(
       won: state.won,
       lost: state.lost,
     },
-    victory: buildVictory(state, level.par, stars),
+    victory: buildVictory(state, level, stars),
     statusLabel: statusLabelFor(state, selectedWizard, view.targeting),
   };
 }

@@ -5,11 +5,16 @@
 `src/rules/` (R1 rules, R2 preview contract, R5 star evaluation), canonical
 L1–L5 level content implemented under `src/content/` with build-time validation,
 TypeScript walkthrough replay, and Python/TypeScript oracle parity, and the
-**Stage 4 minimal playable L1 slice** implemented with a plain Canvas2D
-isometric board and tap-only HUD/controller. The Python reference engine under
-`tools/` remains the executable spec for rules and walkthroughs. Undo/Rewind/
-Retry, L2–L5, full UX overlays/onboarding/ledger/settings, persistence,
-audio/VFX, and PWA layers remain deferred.
+**Stage 5 browser app** implemented with a plain Canvas2D isometric board, tap
+and optional-drag controller, Level Select entry view, L1–L5 playable through
+the UI, and the full UX views/overlays (Pause, Settings, Rules Ledger,
+first-time enemy cards, L1–L3 coach marks/quips, Victory, Defeat, Ward Secured).
+The Python reference engine under `tools/` remains the executable spec for rules
+and walkthroughs. Stage 5 progression/stars/onboarding/settings are session-only
+in memory; Undo/Rewind controls render disabled/inert (history and charge
+semantics are deferred to Stage 6), Gilded Ward status is displayed from session
+stars but palette application is deferred, and persistence, audio/VFX runtime,
+reduced-motion runtime effects, haptics, and PWA remain deferred to Stage 7.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -51,16 +56,26 @@ requirements for the v1 vertical slice; update it when scope changes.
   minimum targets, colorblind-safe shape plus color cues, reduced-motion mode,
   sound-independent feedback, contextual coach marks in L1–L3 and an in-game
   rules ledger.
-- **R9 — Browser baseline and minimal L1 slice.** Strict TypeScript + Vite
+- **R9 — Browser app and Stage 5 UX contract.** Strict TypeScript + Vite
   builds a static app for both `VITE_BASE_PATH=/wizbreach/` and the relative
   `./` base, with passing `npm test`, `npm run lint`, `npm run typecheck`, and
   `npm run build` scripts. The app mounts into `#app`, makes no network requests
-  or `localStorage` calls, and launches directly into the minimal playable L1
-  “First Spark” slice using a plain Canvas2D isometric board (no new runtime
-  dependencies) and tap-only input. Rules, content, level, and scoring
-  requirements (R1–R8) are unchanged. Undo/Rewind/Retry, L2–L5, full UX
-  overlays/onboarding/ledger/settings, persistence, audio/VFX, and PWA remain
-  deferred to later stages.
+  or `localStorage` calls, and launches into Level Select (`SCR-LS`). All five
+  levels (L1–L5) are playable to 3★ through tap-only DOM/canvas UI along their
+  canonical JSON walkthroughs, exercising Move, Bolt, Gale, Swap, Ward, Mite,
+  Spitter, and Brute; the full UX views/overlays (HUD, targeting/preview
+  drawer, Pause, Settings, Rules Ledger, first-time enemy cards, L1–L3 coach
+  marks and quips, Victory, Defeat, Ward Secured) render in the 360×640 portrait
+  column with ≥44 px touch targets (48×48 Gale arrows) and zero console errors.
+  Stage 5 contract: Undo and Rewind controls render disabled/inert (history and
+  charge semantics are deferred to Stage 6); Retry and Replay reset the current
+  level in memory; progression, best stars, unlocks, onboarding flags, and the
+  five settings are session-only in memory (no storage); Gilded Ward locked/
+  unlocked status is displayed from session stars (15/15) while palette
+  application is deferred; audio/haptics/reduced-motion runtime effects remain
+  stubs until Stage 7. Rules, content, level, and scoring requirements (R1–R8)
+  are unchanged. Persistence across reloads, Undo/Rewind history, audio/VFX
+  runtime, and the PWA service worker remain deferred to later stages.
 
 ## Acceptance criteria (v1)
 
@@ -124,19 +139,30 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
   Vite build-start validation in `vite.config.ts`; and TypeScript replay,
   golden-preview, build-validation, and Python-oracle parity tests under
   `tests/content/`.
-- Done: Stage 4 minimal playable L1 slice — `src/main.ts` launches L1 directly;
-  pure `src/render/iso.ts` isometric projection/picking (≥92% board width, ≥60 px
-  tiles, ≥44 px padded hit regions, DPR capped at 2) and pure
-  `src/render/viewModel.ts` selectors (`reachableTiles`, read-only spell target
-  trials, `preview` intents/End Turn labels, stars); plain Canvas2D rendering in
-  `src/render/board.ts` and `src/render/units.ts` (terrain, Core, unit
-  silhouettes, HP pips, highlights, intent badges); minimal
-  `src/state/store.ts` (no persistence/locks on terminal state); tap-only
-  `src/ui/controller.ts` and `src/ui/hud.ts` (squad chip, Bolt/Gale tray,
-  ordered intent preview, End Turn prediction, 48 px Gale direction buttons,
-  accessible labels and ≥44 px controls, immediate minimal victory/terminal
-  lock); and tests under `tests/render/`, `tests/ui/`, and `tests/game/`.
-  `src/shell.ts` remains as a legacy static shell.
-- Not started: Undo/Rewind/Retry, L2–L5 UI, persistence/`localStorage`, full UX
-  overlays/onboarding/ledger/settings, audio/VFX and assets, PWA service worker,
-  and Playwright E2E checks.
+- Done: Stage 4 minimal playable L1 slice — pure `src/render/iso.ts`
+  isometric projection/picking (≥92% board width, ≥60 px tiles, ≥44 px padded
+  hit regions, DPR capped at 2) and pure `src/render/viewModel.ts` selectors;
+  plain Canvas2D rendering in `src/render/board.ts` and `src/render/units.ts`;
+  minimal `src/state/store.ts`; tap-only `src/ui/controller.ts` and
+  `src/ui/hud.ts`; and tests under `tests/render/`, `tests/ui/`, and
+  `tests/game/`. `src/shell.ts` remains as a legacy static shell.
+- Done: Stage 5 browser app — pure GDD-derived copy/data in
+  `src/content/reference.ts` (spell/enemy cards, ledger tabs, coach marks,
+  Level Select hints, share-string formatter); in-memory session store in
+  `src/state/session.ts` (L1 unlock progression, best stars, five settings,
+  seen enemy/coach flags, injectable clock elapsed time; no storage/network);
+  extended pure `viewModel`/`controller` for Bolt/Gale/Swap/Ward, Swap and Ward
+  targeting, Gale optional drag with trial ghost trajectory, preview drawer,
+  enemy Labels flag, and disabled/inert Undo/Rewind guards; renderer Swap/Ward
+  highlights, trajectory markers, and Labels-gated enemy ID tags; full 360×640
+  HUD and Level Select, Pause, Settings, Rules Ledger, tutorial (enemy cards,
+  L1–L3 coach marks, quips), Victory/Defeat/Ward Secured result cards with
+  Web Share/clipboard handling, and `src/ui/app.ts` view-state machine mounted
+  from `src/main.ts`; tests under `tests/state/`, `tests/ui/`, `tests/render/`,
+  and `tests/game/`.
+- Not started / deferred: Stage 6 Undo/Rewind history and charge semantics
+  (controls render disabled/inert in Stage 5); persistence/`localStorage` and
+  reload-safe records/settings; Gilded Ward palette application (status is
+  displayed from session stars); audio/VFX/reduced-motion runtime effects
+  (settings toggle in memory only; reduced-motion class hook present) and
+  haptics; PWA service worker; Playwright E2E checks.

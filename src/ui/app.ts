@@ -1,0 +1,774 @@
+import { LEVELS, requireLevel } from '../content/levels';
+import type { LevelData } from '../content/types';
+import { renderBoard } from '../render/board';
+import {
+  baselineIsoLayout,
+  createIsoLayout,
+  pickTileFromClient,
+  type IsoLayout,
+} from '../render/iso';
+import {
+  createGameStore,
+  type GameStore,
+} from '../state/store';
+import {
+  createSession,
+  type Session,
+} from '../state/session';
+import type { Coord, Direction, Spell } from '../rules/types';
+import {
+  createController,
+  type GameController,
+} from './controller';
+import { mountHud, type HudView } from './hud';
+import { mountLevelSelect, type LevelSelectView } from './levelSelect';
+import { mountLedgerOverlay, type LedgerView } from './ledger';
+import {
+  mountPauseOverlay,
+  mountSettingsOverlay,
+  type OverlayView,
+  type SettingsView,
+} from './overlays';
+import {
+  mountDefeatCard,
+  mountVictoryCard,
+  mountWardSecuredCard,
+} from './resultCards';
+import { mountTutorial, type TutorialView } from './tutorial';
+
+/**
+ * Stage 5 browser app view-state machine and composition root.
+ *
+ * Boots to Level Select (`SCR-LS`), creates a fresh in-memory game store and
+ * controller per level start/retry/replay/next, routes Pause/Settings/Ledger/
+ * Victory/Defeat/Ward Secured overlays without mutating the active board, and
+ * records wins to the session-only progression store. No network or storage.
+ */
+
+export type AppScreen =
+  | 'levelSelect'
+  | 'game'
+  | 'victory'
+  | 'defeat'
+  | 'wardSecured';
+
+export type AppOverlay = 'pause' | 'settings' | 'ledger' | null;
+
+export type OverlayOpener = 'levelSelect' | 'game' | 'pause';
+
+export type AppViewName =
+  | 'levelSelect'
+  | 'game'
+  | 'pause'
+  | 'settings'
+  | 'ledger'
+  | 'victory'
+  | 'defeat'
+  | 'wardSecured';
+
+export interface AppStateSnapshot {
+  readonly view: AppViewName;
+  readonly screen: AppScreen;
+  readonly overlay: AppOverlay;
+  readonly overlayOpener: OverlayOpener | null;
+  readonly levelId: string | null;
+}
+
+interface ActiveGame {
+  readonly level: LevelData;
+  readonly store: GameStore;
+  readonly controller: GameController;
+  readonly hud: HudView;
+  readonly tutorial: TutorialView;
+  readonly canvas: HTMLCanvasElement;
+  layout: IsoLayout;
+  unsubscribeController: () => void;
+  destroy: () => void;
+}
+
+export interface MountAppOptions {
+  readonly session?: Session;
+}
+
+export interface GameHandle {
+  readonly session: Session;
+  readonly store: GameStore;
+  readonly controller: GameController;
+  readonly hud: HudView;
+  readonly canvas: HTMLCanvasElement;
+  readonly root: HTMLElement;
+  getState(): AppStateSnapshot;
+  getView(): AppViewName;
+  getLayout(): IsoLayout;
+  startLevel(levelId: string): boolean;
+  openPause(): boolean;
+  openSettings(): boolean;
+  openLedger(): boolean;
+  closeOverlay(): boolean;
+  retry(): boolean;
+  replay(): boolean;
+  next(): boolean;
+  continueToWardSecured(): boolean;
+  goToLevelSelect(): void;
+  render(): void;
+  destroy(): void;
+}
+
+function pickFromEvent(
+  layout: IsoLayout,
+  canvas: HTMLCanvasElement,
+  event: Event,
+): Coord | null {
+  const point = event as Partial<MouseEvent>;
+  if (
+    typeof point.clientX !== 'number' ||
+    typeof point.clientY !== 'number'
+  ) {
+    return null;
+  }
+  const rect = canvas.getBoundingClientRect();
+  return pickTileFromClient(
+    layout,
+    point.clientX,
+    point.clientY,
+    rect,
+  );
+}
+
+export function mountApp(
+  root: HTMLElement,
+  options: MountAppOptions = {},
+): GameHandle {
+  const doc = root.ownerDocument;
+  const session = options.session ?? createSession();
+
+  const appColumn = doc.createElement('div');
+  appColumn.className = 'app-column';
+  appColumn.dataset.testid = 'app';
+  const contentHost = doc.createElement('div');
+  contentHost.className = 'view-host';
+  const overlayHost = doc.createElement('div');
+  overlayHost.className = 'overlay-layer';
+  appColumn.append(contentHost, overlayHost);
+  root.replaceChildren(appColumn);
+
+  let screen: AppScreen = 'levelSelect';
+  let overlay: AppOverlay = null;
+  let overlayOpener: OverlayOpener | null = null;
+  let levelId: string | null = null;
+
+  let levelSelectView: LevelSelectView | null = null;
+  let game: ActiveGame | null = null;
+  let pauseView: OverlayView | null = null;
+  let settingsView: SettingsView | null = null;
+  let ledgerView: LedgerView | null = null;
+  let resultView: OverlayView | null = null;
+  let wardView: OverlayView | null = null;
+  let resultShown: 'victory' | 'defeat' | null = null;
+
+  const currentView = (): AppViewName => overlay ?? screen;
+
+  const syncRootState = (): void => {
+    appColumn.dataset.view = currentView();
+    appColumn.dataset.screen = screen;
+    if (overlay) {
+      appColumn.dataset.overlay = overlay;
+    } else {
+      delete appColumn.dataset.overlay;
+    }
+    appColumn.classList.toggle(
+      'is-reduced-motion',
+      session.getSetting('reducedMotion'),
+    );
+  };
+
+  const clearOverlayView = (): void => {
+    pauseView?.destroy();
+    pauseView = null;
+    settingsView?.destroy();
+    settingsView = null;
+    ledgerView?.destroy();
+    ledgerView = null;
+  };
+
+  const clearResultView = (): void => {
+    resultView?.destroy();
+    resultView = null;
+  };
+
+  const clearWardView = (): void => {
+    wardView?.destroy();
+    wardView = null;
+  };
+
+  const destroyLevelSelect = (): void => {
+    levelSelectView?.destroy();
+    levelSelectView = null;
+  };
+
+  const destroyGame = (): void => {
+    if (!game) {
+      return;
+    }
+    const active = game;
+    game = null;
+    active.destroy();
+  };
+
+  const measureLayout = (canvas: HTMLCanvasElement): IsoLayout => {
+    const measured = canvas.clientWidth;
+    if (Number.isFinite(measured) && measured > 0) {
+      return createIsoLayout(measured);
+    }
+    return baselineIsoLayout();
+  };
+
+  const showLevelSelect = (): void => {
+    clearOverlayView();
+    clearResultView();
+    clearWardView();
+    destroyGame();
+    destroyLevelSelect();
+    overlay = null;
+    overlayOpener = null;
+    screen = 'levelSelect';
+    levelId = null;
+    resultShown = null;
+    syncRootState();
+    levelSelectView = mountLevelSelect(contentHost, {
+      session,
+      onStartLevel: (id) => {
+        startLevel(id);
+      },
+      onOpenLedger: () => {
+        openLedgerFrom('levelSelect');
+      },
+      onOpenSettings: () => {
+        openSettingsFrom('levelSelect');
+      },
+    });
+  };
+
+  const showVictory = (active: ActiveGame): void => {
+    clearOverlayView();
+    clearResultView();
+    clearWardView();
+    overlay = null;
+    overlayOpener = null;
+    screen = 'victory';
+    resultShown = 'victory';
+    syncRootState();
+    const state = active.store.getState();
+    const view = active.controller.getViewModel();
+    resultView = mountVictoryCard(
+      overlayHost,
+      {
+        levelId: active.level.id,
+        levelName: active.level.name,
+        stars: view.victory.stars,
+        turns: state.turn,
+        par: active.level.par,
+        coreHp: state.coreHp,
+        coreMax: state.coreMax,
+        rewinds: 0,
+      },
+      {
+        onReplay: () => {
+          replay();
+        },
+        onNext: () => {
+          next();
+        },
+        onContinue: () => {
+          continueToWardSecured();
+        },
+        onLevelSelect: () => {
+          showLevelSelect();
+        },
+        isFinalLevel: active.level.id === 'L5',
+      },
+    );
+  };
+
+  const showDefeat = (active: ActiveGame): void => {
+    clearOverlayView();
+    clearResultView();
+    clearWardView();
+    overlay = null;
+    overlayOpener = null;
+    screen = 'defeat';
+    resultShown = 'defeat';
+    syncRootState();
+    const state = active.store.getState();
+    resultView = mountDefeatCard(
+      overlayHost,
+      {
+        levelId: active.level.id,
+        levelName: active.level.name,
+        stars: 0,
+        turns: state.turn,
+        par: active.level.par,
+        coreHp: state.coreHp,
+        coreMax: state.coreMax,
+        rewinds: 0,
+      },
+      {
+        onRetry: () => {
+          replay();
+        },
+        onLevelSelect: () => {
+          showLevelSelect();
+        },
+      },
+    );
+  };
+
+  const checkTerminal = (active: ActiveGame): void => {
+    if (resultShown !== null) {
+      return;
+    }
+    const state = active.store.getState();
+    if (state.won) {
+      const view = active.controller.getViewModel();
+      session.recordWin(active.level.id, {
+        stars: view.victory.stars,
+        turns: state.turn,
+        coreHp: state.coreHp,
+        coreMax: state.coreMax,
+        rewinds: 0,
+      });
+      showVictory(active);
+    } else if (state.lost) {
+      showDefeat(active);
+    }
+  };
+
+  const renderGame = (): void => {
+    if (!game) {
+      return;
+    }
+    const active = game;
+    active.layout = measureLayout(active.canvas);
+    const view = active.controller.getViewModel();
+    active.hud.render(view, active.layout);
+    renderBoard(active.canvas, active.layout, view, {
+      labels: session.getSetting('labels'),
+    });
+    if (screen === 'game' && resultShown === null) {
+      checkTerminal(active);
+    }
+  };
+
+  const clearPauseViewOnly = (): void => {
+    pauseView?.destroy();
+    pauseView = null;
+  };
+
+  const openPauseFromGame = (): boolean => {
+    if (
+      screen !== 'game' ||
+      overlay !== null ||
+      !game ||
+      game.store.isLocked()
+    ) {
+      return false;
+    }
+    clearOverlayView();
+    overlay = 'pause';
+    overlayOpener = 'game';
+    syncRootState();
+    pauseView = mountPauseOverlay(overlayHost, {
+      onResume: () => {
+        closeOverlay();
+      },
+      onRetry: () => {
+        retry();
+      },
+      onOpenSettings: () => {
+        openSettingsFrom('pause');
+      },
+      onOpenLedger: () => {
+        openLedgerFrom('pause');
+      },
+      onLevelSelect: () => {
+        showLevelSelect();
+      },
+    });
+    return true;
+  };
+
+  const openSettingsFrom = (opener: OverlayOpener): boolean => {
+    clearOverlayView();
+    overlay = 'settings';
+    overlayOpener = opener;
+    syncRootState();
+    settingsView = mountSettingsOverlay(overlayHost, {
+      session,
+      onClose: () => {
+        closeOverlay();
+      },
+    });
+    return true;
+  };
+
+  const openLedgerFrom = (opener: OverlayOpener): boolean => {
+    clearOverlayView();
+    overlay = 'ledger';
+    overlayOpener = opener;
+    syncRootState();
+    ledgerView = mountLedgerOverlay(overlayHost, {
+      onClose: () => {
+        closeOverlay();
+      },
+    });
+    return true;
+  };
+
+  const closeOverlay = (): boolean => {
+    if (overlay === null) {
+      return false;
+    }
+    const opener = overlayOpener;
+    clearOverlayView();
+    overlay = null;
+    overlayOpener = null;
+    syncRootState();
+    if (opener === 'pause') {
+      // Return to the Pause menu preserving the exact game state.
+      clearPauseViewOnly();
+      overlay = 'pause';
+      overlayOpener = 'game';
+      syncRootState();
+      pauseView = mountPauseOverlay(overlayHost, {
+        onResume: () => {
+          closeOverlay();
+        },
+        onRetry: () => {
+          retry();
+        },
+        onOpenSettings: () => {
+          openSettingsFrom('pause');
+        },
+        onOpenLedger: () => {
+          openLedgerFrom('pause');
+        },
+        onLevelSelect: () => {
+          showLevelSelect();
+        },
+      });
+    }
+    return true;
+  };
+
+  const startLevelInternal = (id: string): boolean => {
+    const level = LEVELS.find((item) => item.id === id);
+    if (!level) {
+      return false;
+    }
+    clearOverlayView();
+    clearResultView();
+    clearWardView();
+    destroyGame();
+    destroyLevelSelect();
+    overlay = null;
+    overlayOpener = null;
+    screen = 'game';
+    levelId = id;
+    resultShown = null;
+    syncRootState();
+
+    const store = createGameStore(requireLevel(id));
+    const controller = createController({
+      store,
+      labels: session.getSetting('labels'),
+    });
+    const hud = mountHud(
+      contentHost,
+      {
+        onSelectWizard: (wizard: string) => {
+          controller.selectWizard(wizard);
+        },
+        onSelectSpell: (spell: Spell) => {
+          controller.selectSpell(spell);
+        },
+        onEndTurn: () => {
+          controller.endTurn();
+        },
+        onChooseDirection: (direction: Direction) => {
+          controller.chooseDirection(direction);
+        },
+        onHelp: () => {
+          openLedgerFrom('game');
+        },
+        onPause: () => {
+          openPauseFromGame();
+        },
+        onUndo: () => {
+          controller.undo();
+        },
+        onRewind: () => {
+          controller.rewind();
+        },
+      },
+      { showTerminalCard: false },
+    );
+    hud.root.dataset.view = 'game';
+    const tutorial = mountTutorial(hud.tutorialHost, { session, level });
+    const canvas = hud.canvas;
+
+    const active: ActiveGame = {
+      level,
+      store,
+      controller,
+      hud,
+      tutorial,
+      canvas,
+      layout: baselineIsoLayout(),
+      unsubscribeController: () => {},
+      destroy: () => {},
+    };
+
+    let suppressClick = false;
+    let dragCandidate: {
+      readonly pointerId: number;
+      readonly startCoord: Coord;
+      moved: boolean;
+    } | null = null;
+
+    const handleCanvasClick = (event: MouseEvent): void => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      const coord = pickFromEvent(active.layout, canvas, event);
+      if (coord) {
+        controller.tapTile(coord);
+      } else if (controller.getState().targeting !== null) {
+        controller.cancel();
+      }
+    };
+
+    const handlePointerDown = (event: Event): void => {
+      suppressClick = false;
+      const point = event as Partial<MouseEvent> & {
+        readonly pointerId?: number;
+      };
+      if (typeof point.button === 'number' && point.button !== 0) {
+        return;
+      }
+      const coord = pickFromEvent(active.layout, canvas, event);
+      if (!coord) {
+        return;
+      }
+      const targeting = controller.getState().targeting;
+      if (
+        targeting !== null &&
+        (targeting.kind === 'gale-target' ||
+          targeting.kind === 'gale-direction')
+      ) {
+        if (controller.startGaleDrag(coord)) {
+          dragCandidate = {
+            pointerId: typeof point.pointerId === 'number' ? point.pointerId : 0,
+            startCoord: coord,
+            moved: false,
+          };
+        }
+      }
+    };
+
+    const handlePointerMove = (event: Event): void => {
+      if (!dragCandidate) {
+        return;
+      }
+      const coord = pickFromEvent(active.layout, canvas, event);
+      if (!coord) {
+        return;
+      }
+      if (
+        coord.x !== dragCandidate.startCoord.x ||
+        coord.y !== dragCandidate.startCoord.y
+      ) {
+        dragCandidate.moved = true;
+      }
+      controller.updateGaleDrag(coord);
+    };
+
+    const handlePointerUp = (): void => {
+      if (!dragCandidate) {
+        return;
+      }
+      const moved = dragCandidate.moved;
+      dragCandidate = null;
+      if (moved) {
+        controller.endGaleDrag();
+        suppressClick = true;
+      }
+    };
+
+    const handlePointerCancel = (): void => {
+      dragCandidate = null;
+      if (controller.getState().galeDrag.active) {
+        controller.cancelGaleDrag();
+      }
+    };
+
+    canvas.addEventListener('click', handleCanvasClick);
+    canvas.addEventListener('pointerdown', handlePointerDown);
+    canvas.addEventListener('pointermove', handlePointerMove);
+    canvas.addEventListener('pointerup', handlePointerUp);
+    canvas.addEventListener('pointercancel', handlePointerCancel);
+
+    const unsubscribeController = controller.subscribe(() => {
+      renderGame();
+    });
+
+    active.unsubscribeController = unsubscribeController;
+    active.destroy = () => {
+      unsubscribeController();
+      canvas.removeEventListener('click', handleCanvasClick);
+      canvas.removeEventListener('pointerdown', handlePointerDown);
+      canvas.removeEventListener('pointermove', handlePointerMove);
+      canvas.removeEventListener('pointerup', handlePointerUp);
+      canvas.removeEventListener('pointercancel', handlePointerCancel);
+      tutorial.destroy();
+      hud.destroy();
+    };
+
+    game = active;
+    renderGame();
+    return true;
+  };
+
+  const startLevel = (id: string): boolean => {
+    if (!session.isUnlocked(id)) {
+      return false;
+    }
+    return startLevelInternal(id);
+  };
+
+  const retry = (): boolean => {
+    if (!levelId) {
+      return false;
+    }
+    return startLevelInternal(levelId);
+  };
+
+  const replay = (): boolean => {
+    return retry();
+  };
+
+  const next = (): boolean => {
+    if (!levelId) {
+      return false;
+    }
+    const index = LEVELS.findIndex((level) => level.id === levelId);
+    const nextLevel = index >= 0 ? LEVELS[index + 1] : undefined;
+    if (!nextLevel) {
+      return false;
+    }
+    return startLevel(nextLevel.id);
+  };
+
+  const continueToWardSecured = (): boolean => {
+    if (screen !== 'victory' || levelId !== 'L5') {
+      return false;
+    }
+    clearResultView();
+    clearOverlayView();
+    screen = 'wardSecured';
+    overlay = null;
+    overlayOpener = null;
+    syncRootState();
+    wardView = mountWardSecuredCard(
+      overlayHost,
+      {
+        totalStars: session.getTotalStars(),
+        elapsedLabel: session.getElapsedLabel(),
+        gildedWardUnlocked: session.isGildedWardUnlocked(),
+      },
+      {
+        onLevelSelect: () => {
+          showLevelSelect();
+        },
+      },
+    );
+    return true;
+  };
+
+  const sessionUnsubscribe = session.subscribe(() => {
+    appColumn.classList.toggle(
+      'is-reduced-motion',
+      session.getSetting('reducedMotion'),
+    );
+    if (game) {
+      game.controller.setLabels(session.getSetting('labels'));
+    }
+  });
+
+  showLevelSelect();
+
+  const handle: GameHandle = {
+    session,
+    get store(): GameStore {
+      if (!game) {
+        throw new Error('No active level has been started.');
+      }
+      return game.store;
+    },
+    get controller(): GameController {
+      if (!game) {
+        throw new Error('No active level has been started.');
+      }
+      return game.controller;
+    },
+    get hud(): HudView {
+      if (!game) {
+        throw new Error('No active level has been started.');
+      }
+      return game.hud;
+    },
+    get canvas(): HTMLCanvasElement {
+      if (!game) {
+        throw new Error('No active level has been started.');
+      }
+      return game.canvas;
+    },
+    root: appColumn,
+    getState: () => ({
+      view: currentView(),
+      screen,
+      overlay,
+      overlayOpener,
+      levelId,
+    }),
+    getView: currentView,
+    getLayout: () =>
+      game ? game.layout : baselineIsoLayout(),
+    startLevel,
+    openPause: openPauseFromGame,
+    openSettings: () => openSettingsFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
+    openLedger: () => openLedgerFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
+    closeOverlay,
+    retry,
+    replay,
+    next,
+    continueToWardSecured,
+    goToLevelSelect: showLevelSelect,
+    render: () => {
+      renderGame();
+    },
+    destroy: () => {
+      sessionUnsubscribe();
+      clearOverlayView();
+      clearResultView();
+      clearWardView();
+      destroyGame();
+      destroyLevelSelect();
+      appColumn.remove();
+    },
+  };
+
+  return handle;
+}
+
+export const mountGame = mountApp;

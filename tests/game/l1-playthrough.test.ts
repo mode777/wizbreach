@@ -94,18 +94,37 @@ describe('L1 tap-only playthrough (T5)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('launches L1 and completes the reference line with immediate 3★ victory', () => {
+  it('launches Level Select, enters L1, and completes the reference line with immediate 3★ victory', () => {
     const root = document.createElement('div');
     root.id = 'app';
     document.body.append(root);
 
     const handle = mountGame(root);
+    expect(handle.getView()).toBe('levelSelect');
+    expect(root.textContent).toContain('Level Select');
+    expect(root.textContent).toContain('First Spark');
+    expect(root.textContent).toContain('Twin Lanes');
+    expect(root.textContent).toContain('requires 15 / 15 stars');
+    expect(fetchSpy).not.toHaveBeenCalled();
+    for (const spy of storageSpies) {
+      expect(spy).not.toHaveBeenCalled();
+    }
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+
+    const l1Node = root.querySelector<HTMLButtonElement>(
+      '.ls-node[data-level="L1"]',
+    );
+    expect(l1Node).not.toBeNull();
+    expect(l1Node?.disabled).toBe(false);
+    l1Node?.click();
+    expect(handle.getView()).toBe('game');
+
     const dispatchSpy = vi.spyOn(handle.store, 'dispatch');
     const layout = handle.getLayout();
     const initialClearCount =
       contextCalls(fakeCtx).clearRect?.mock.calls.length ?? 0;
 
-    // Launch: L1 mounted directly, board renderer ran, zero side effects.
+    // L1 mounted with board renderer, zero side effects.
     expect(handle.store.level.id).toBe('L1');
     expect(handle.store.getState().turn).toBe(1);
     expect(layout.boardWidth).toBeGreaterThanOrEqual(360 * 0.92);
@@ -229,7 +248,8 @@ describe('L1 tap-only playthrough (T5)', () => {
     expect(card?.hasAttribute('hidden')).toBe(false);
     expect(card?.textContent).toContain('Victory');
     expect(card?.textContent).toContain('★★★');
-    expect(card?.textContent).toContain('Turn 2 / Par 2');
+    expect(card?.textContent).toContain('3 of 3');
+    expect(card?.textContent).toContain('Turns: 2 / Par 2');
     expect(card?.textContent).toContain('Core 3/3');
 
     // Further DOM/controller taps are locked and do not dispatch.

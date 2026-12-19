@@ -264,3 +264,208 @@ describe('controller End Turn and terminal locking (T3)', () => {
     expect(controller.getState().selectedWizard).toBe('Slipp');
   });
 });
+
+describe('controller Stage 5 Swap/Ward, Gale drag, guards (T4)', () => {
+  it('commits legal Swap targets, refuses illegal unit taps, and cancels on empty space', () => {
+    const store = createGameStore(requireLevel('L2'));
+    const controller = createController({ store });
+    expect(controller.selectWizard('Slipp')).toBe(true);
+    expect(controller.selectSpell('Swap')).toBe(true);
+    expect(controller.getState().targeting).toEqual({
+      kind: 'swap',
+      wizard: 'Slipp',
+    });
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+    // Self and out-of-range ally taps are refused without dispatching.
+    expect(controller.tapTile({ x: 3, y: 5 })).toBe(false); // Slipp itself
+    expect(controller.tapTile({ x: 4, y: 2 })).toBe(false); // Gust out of range
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(controller.getState().targeting).toEqual({
+      kind: 'swap',
+      wizard: 'Slipp',
+    });
+
+    // Empty space cancels targeting without dispatching.
+    expect(controller.tapTile({ x: 1, y: 1 })).toBe(true);
+    expect(controller.getState().targeting).toBeNull();
+    expect(dispatchSpy).not.toHaveBeenCalled();
+
+    // Re-select Swap and commit on a legal Spitter target.
+    expect(controller.selectSpell('Swap')).toBe(true);
+    expect(controller.tapTile({ x: 1, y: 5 })).toBe(true);
+    expect(dispatchSpy).toHaveBeenCalledWith({
+      type: 'swap',
+      wizard: 'Slipp',
+      target: 'S1',
+    });
+    expect(controller.getState().targeting).toBeNull();
+    expect(store.getState().wizards.Slipp).toMatchObject({ x: 1, y: 5 });
+    expect(store.getState().enemies.find((enemy) => enemy.id === 'S1')).toMatchObject({
+      x: 3,
+      y: 5,
+    });
+  });
+
+  it('allows Swap with another living squad wizard in range', () => {
+    const store = createGameStore(requireLevel('L3'));
+    const controller = createController({ store });
+    controller.selectWizard('Slipp');
+    expect(controller.selectSpell('Swap')).toBe(true);
+    expect(controller.tapTile({ x: 1, y: 2 })).toBe(true); // Gust at A2
+    expect(store.getState().wizards.Slipp).toMatchObject({ x: 1, y: 2 });
+    expect(store.getState().wizards.Gust).toMatchObject({ x: 1, y: 1 });
+  });
+
+  it('commits legal Ward tiles and refuses illegal tiles keeping targeting', () => {
+    const store = createGameStore(requireLevel('L3'));
+    const controller = createController({ store });
+    expect(controller.selectWizard('Bram')).toBe(true);
+    expect(controller.selectSpell('Ward')).toBe(true);
+    expect(controller.getState().targeting).toEqual({
+      kind: 'ward',
+      wizard: 'Bram',
+    });
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+
+    // Wall, enemy, and out-of-range floor taps are refused.
+    expect(controller.tapTile({ x: 1, y: 4 })).toBe(false);
+    expect(controller.tapTile({ x: 3, y: 4 })).toBe(false);
+    expect(controller.tapTile({ x: 1, y: 1 })).toBe(false);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(controller.getState().targeting).toEqual({
+      kind: 'ward',
+      wizard: 'Bram',
+    });
+
+    // Re-tapping Ward cancels targeting.
+    expect(controller.selectSpell('Ward')).toBe(true);
+    expect(controller.getState().targeting).toBeNull();
+
+    expect(controller.selectSpell('Ward')).toBe(true);
+    expect(controller.tapTile({ x: 5, y: 4 })).toBe(true); // E4 empty floor
+    expect(dispatchSpy).toHaveBeenCalledWith({
+      type: 'ward',
+      wizard: 'Bram',
+      tile: { x: 5, y: 4 },
+    });
+    expect(controller.getState().targeting).toBeNull();
+    expect(store.getState().ward).toEqual({ x: 5, y: 4 });
+  });
+
+  it('re-tapping any active spell cancels targeting without dispatching', () => {
+    const store = createGameStore(requireLevel('L3'));
+    const controller = createController({ store });
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    controller.selectWizard('Slipp');
+    expect(controller.selectSpell('Swap')).toBe(true);
+    expect(controller.selectSpell('Swap')).toBe(true);
+    expect(controller.getState().targeting).toBeNull();
+    controller.selectWizard('Bram');
+    expect(controller.selectSpell('Ward')).toBe(true);
+    expect(controller.selectSpell('Ward')).toBe(true);
+    expect(controller.getState().targeting).toBeNull();
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
+  it('drags a Gale trajectory, commits a legal release, and cancels back at center', () => {
+    const store = createGameStore(requireLevel('L1'));
+    const controller = createController({ store });
+    expect(controller.selectSpell('Gale')).toBe(true);
+    expect(controller.startGaleDrag({ x: 2, y: 2 })).toBe(true); // M2 at B2
+    expect(controller.getState().targeting).toEqual({
+      kind: 'gale-direction',
+      wizard: 'Gust',
+      targetId: 'M2',
+    });
+    expect(controller.getState().galeDrag).toMatchObject({
+      active: true,
+      direction: null,
+    });
+    expect(controller.getViewModel().galeTrajectory).toBeNull();
+
+    expect(controller.updateGaleDrag({ x: 2, y: 2 })).toBeNull();
+    expect(controller.updateGaleDrag({ x: 2, y: 4 })).toBe('N');
+    const preview = controller.getViewModel();
+    expect(preview.galeTrajectory).toMatchObject({
+      direction: 'N',
+      legal: true,
+      collision: 'unit',
+      damage: 1,
+    });
+    expect(preview.targeting.trajectory).toEqual(preview.galeTrajectory);
+
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    // Drag back to the target center previews no direction.
+    expect(controller.updateGaleDrag({ x: 2, y: 2 })).toBeNull();
+    expect(controller.getViewModel().galeTrajectory).toBeNull();
+    expect(controller.endGaleDrag()).toBe(false);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(controller.getState().targeting).toBeNull();
+
+    // Fresh drag commits on release of a legal direction.
+    expect(controller.selectSpell('Gale')).toBe(true);
+    expect(controller.startGaleDrag({ x: 2, y: 2 })).toBe(true);
+    expect(controller.updateGaleDrag({ x: 2, y: 4 })).toBe('N');
+    expect(controller.endGaleDrag()).toBe(true);
+    expect(dispatchSpy).toHaveBeenCalledWith({
+      type: 'gale',
+      wizard: 'Gust',
+      target: 'M2',
+      direction: 'N',
+    });
+    expect(controller.getState().targeting).toBeNull();
+    expect(controller.getState().galeDrag.active).toBe(false);
+    expect(store.getState().wizards.Gust?.cast).toBe(true);
+  });
+
+  it('refuses illegal Gale drag starts and cancels illegal releases', () => {
+    const store = createGameStore(requireLevel('L2'));
+    const controller = createController({ store });
+    controller.selectSpell('Gale');
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    // S1 at A5 is out of range from Gust at D2.
+    expect(controller.startGaleDrag({ x: 1, y: 5 })).toBe(false);
+    expect(controller.getState().galeDrag.active).toBe(false);
+    expect(controller.getState().targeting).toEqual({
+      kind: 'gale-target',
+      wizard: 'Gust',
+    });
+
+    // Legal target M1 at B3 but released with no legal direction.
+    expect(controller.startGaleDrag({ x: 2, y: 3 })).toBe(true);
+    expect(controller.endGaleDrag()).toBe(false);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(controller.getState().targeting).toBeNull();
+  });
+
+  it('keeps Undo/Rewind inert and updates labels without dispatching', () => {
+    const store = createGameStore(requireLevel('L1'));
+    const controller = createController({ store });
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    expect(controller.undo()).toBe(false);
+    expect(controller.rewind()).toBe(false);
+    expect(controller.setLabels(true)).toBeUndefined();
+    expect(controller.getViewModel().labels).toBe(true);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
+  it('locks drag and Undo/Rewind guards on terminal victory', () => {
+    const { store, controller } = createL1Controller();
+    controller.selectSpell('Bolt');
+    controller.tapTile({ x: 4, y: 1 });
+    controller.endTurn();
+    controller.selectSpell('Gale');
+    controller.tapTile({ x: 3, y: 2 });
+    controller.chooseDirection('N');
+    expect(store.getState().won).toBe(true);
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    expect(controller.undo()).toBe(false);
+    expect(controller.rewind()).toBe(false);
+    expect(controller.startGaleDrag({ x: 3, y: 2 })).toBe(false);
+    expect(controller.updateGaleDrag({ x: 3, y: 4 })).toBeNull();
+    expect(controller.endGaleDrag()).toBe(false);
+    expect(controller.cancelGaleDrag()).toBe(false);
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+});
