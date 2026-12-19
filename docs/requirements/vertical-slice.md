@@ -1,8 +1,9 @@
 # Vertical slice requirements
 
-**Status:** Design baseline checked in. Browser implementation is not yet
-scaffolded; the Python reference engine under `tools/` is the executable spec
-for rules and walkthroughs.
+**Status:** Design baseline checked in and browser shell scaffolded
+(TypeScript + Vite). The Python reference engine under `tools/` remains the
+executable spec for rules and walkthroughs; gameplay rules, content, renderer,
+UI, audio, and PWA layers are not yet implemented.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -41,6 +42,13 @@ requirements for the v1 vertical slice; update it when scope changes.
   minimum targets, colorblind-safe shape plus color cues, reduced-motion mode,
   sound-independent feedback, contextual coach marks in L1–L3 and an in-game
   rules ledger.
+- **R9 — Browser scaffold and build baseline.** Strict TypeScript + Vite builds
+  a static app shell for both `VITE_BASE_PATH=/wizbreach/` and the relative
+  `./` base, with passing `npm test`, `npm run lint`, `npm run typecheck`, and
+  `npm run build` scripts. The shell mounts into `#app` with static placeholder
+  content and makes no gameplay calls, network requests, or `localStorage`
+  writes. Rules, content, gameplay, audio, and PWA requirements (R1–R8) are
+  unchanged.
 
 ## Acceptance criteria (v1)
 
@@ -66,18 +74,27 @@ voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
 - Done: complete GDD (`docs/gdd.md`), project context, architecture summary.
 - Done: Python reference engine and walkthrough verifier (`tools/`); all five
   reference solutions pass 3★ checks.
+- Done: browser shell scaffolded — `index.html`, `src/main.ts`, `src/shell.ts`,
+  `src/styles.css`, strict `tsconfig.json`, `vite.config.ts` base-path
+  resolution, `eslint.config.js`, `vitest.config.ts`, `package.json` +
+  `package-lock.json`, and tests under `tests/`. `npm test`, `npm run lint`,
+  `npm run typecheck`, and `npm run build` pass; both `/wizbreach/` and relative
+  `./` builds emit loadable `dist/` shells.
 - Done: public repo with GitHub Pages enabled (Actions workflow
-  `.github/workflows/pages.yml`, post-merge dispatch); placeholder landing
-  page at `https://mode777.github.io/wizbreach/` from `site/index.html`.
+  `.github/workflows/pages.yml`, post-merge dispatch). Because `package.json`
+  exists, Pages now installs dependencies, runs `npm run build`, and deploys
+  `dist/`; `site/index.html` remains only as a legacy fallback.
 - Done: factory setup via `scripts/factory/setup-repo.sh --protect` — all
   `factory:*` labels, `main` branch protection (PR + 1 approval +
   `factory/gate`, no force pushes/deletions), Actions PR creation enabled,
-  `checks.sh` runs `python3 tools/verify.py`, `post_merge.sh` dispatches Pages.
+  `checks.sh` runs `python3 tools/verify.py` and auto-detects npm `test`/`lint`,
+  `e2e.sh` skips cleanly (no `e2e` script yet), and `post_merge.sh` dispatches
+  Pages.
 - Done: `OPENCODE_API_KEY` repository Actions secret set; factory agent
   workflows can run.
 - Done: epic/roadmap workflow layer (Epic issue template, `factory:epic` label,
   `/factory roadmap`, `/factory materialize`, read-only Roadmap Planner,
   idempotent child-issue materialization, normal-flow guards for epics).
-- Not started: browser app implementation (`src/`), PWA, art/audio assets,
-  production tests, E2E checks. `scripts/factory/checks.sh` currently runs the
-  Python reference verification only.
+- Not started: TypeScript rules engine (`src/rules/`), level content
+  (`src/content/`), game state/persistence, gameplay UI, renderer, audio,
+  art/audio assets, PWA service worker, and Playwright E2E checks.

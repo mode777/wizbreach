@@ -14,9 +14,10 @@ telegraphed, outcomes are deterministic, and each level is a 2–3 turn puzzle.
 
 The complete Game Design Document is **[`docs/gdd.md`](./gdd.md)** and is the
 source of truth for rules, level layouts, walkthroughs, UX, art/audio
-direction, and scope. The current repository contains the design docs plus a
-dependency-free Python reference engine in `tools/` that verifies the rules
-and all five 3★ walkthroughs.
+direction, and scope. The repository contains the design docs, a
+dependency-free Python reference engine in `tools/` that verifies the rules and
+all five 3★ walkthroughs, and a scaffolded TypeScript + Vite browser shell that
+currently renders static placeholder content.
 
 **v1 scope:** 5 handcrafted levels, 3 wizards, 4 spells, 3 enemy types,
 15 stars, Undo/Rewind, portrait browser UX, static PWA with no backend.
@@ -25,26 +26,54 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
 
 ## Stack and layout
 
-- **Current implementation:** Python 3.10+ standard library only under `tools/`
+- **Scaffolded browser shell:** strict TypeScript + Vite with ESLint +
+  typescript-eslint and Vitest/jsdom. Files:
+  - `index.html` — `#app` mount point, inline data-URI favicon, module entry.
+  - `src/main.ts`, `src/shell.ts`, `src/styles.css` — static placeholder shell
+    mounted into `#app` with no gameplay calls, network requests, or
+    `localStorage` writes.
+  - `tests/` — Vitest tests for base-path resolution, production build output
+    in both base modes, and shell mount behavior.
+  - `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`,
+    `vitest.config.ts`, `eslint.config.js` — tooling and build config.
+  - No rules engine, level content, gameplay UI, renderer, audio, or PWA
+    service worker is implemented yet.
+- **Browser commands (Node 24, matching Pages):**
+  - `npm ci` — install dependencies from the lockfile.
+  - `npm run dev` / `npm run preview` — local dev server / preview built app.
+  - `npm test` — Vitest run.
+  - `npm run lint` — ESLint.
+  - `npm run typecheck` — `tsc --noEmit`.
+  - `npm run build` — typecheck + Vite production build to `dist/`
+    (`tsc --noEmit && vite build`).
+  - `VITE_BASE_PATH=/wizbreach/ npm run build` — project-site base build with
+    `/wizbreach/` asset prefixes. Without `VITE_BASE_PATH` (or with
+    empty/whitespace), Vite `base` resolves to `./` relative URLs. There is no
+    `e2e` script yet.
+- **Reference engine:** Python 3.10+ standard library only under `tools/`
   (`sim.py`, `levels.py`, `levels_data.py`, `verify.py`, `solver.py`).
   Reference check: `python3 tools/verify.py` from the repository root.
-- **Planned browser game:** TypeScript (strict) + Vite + PixiJS (Canvas2D
-  fallback) + PWA service worker + `localStorage`; no backend. Published as a
-  static **GitHub Pages** project site at
-  **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`). The Vite
-  build must set `base` from `VITE_BASE_PATH` (exported by the Pages workflow)
-  or `'./'`. See `docs/gdd.md` §10 for the planned `src/rules/`,
-  `src/render/`, `src/ui/`, and `src/state/` modules and budgets.
-- **Pages deploy:** `.github/workflows/pages.yml` deploys the built game from
-  `dist/` when `package.json` exists; until then it stages the placeholder
-  landing page in `site/index.html`.
+- **Planned browser game architecture:** TypeScript (strict) + Vite + PixiJS
+  primary renderer with Canvas2D fallback + hand-written PWA service worker +
+  `localStorage`; no backend. Published as a static **GitHub Pages** project
+  site at **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`).
+  Renderer, PWA registration timeline, base-path strategy, and module
+  dependency boundaries are recorded in `docs/architecture.md`; module details
+  and budgets are in `docs/gdd.md` §10.
+- **Pages deploy:** `.github/workflows/pages.yml` sets up Node 24 and exports
+  the project base path as `VITE_BASE_PATH`. Because `package.json` now exists,
+  it installs dependencies, runs `npm run build`, and deploys `dist/`; the
+  placeholder landing page in `site/index.html` remains only as a legacy
+  fallback.
 - Living requirements docs live in `docs/requirements/`.
 - Architecture docs live in `docs/architecture.md`.
 - Deterministic project checks live in `scripts/factory/checks.sh` and run
-  `python3 tools/verify.py` (extend with browser test/lint/typecheck commands
-  as the app is implemented).
-- E2E checks live in `scripts/factory/e2e.sh` and run automatically after
-  checks pass.
+  `python3 tools/verify.py` plus auto-detected npm scripts (`npm test` and
+  `npm run lint`). `npm run typecheck` and `npm run build` are run separately
+  (the Pages workflow runs the build).
+- E2E checks live in `scripts/factory/e2e.sh` and auto-detect an npm `e2e`
+  script; no `e2e` script exists yet, so it prints its skip message and exits
+  cleanly without factory file edits.
 - Project post-merge actions live in `scripts/factory/post_merge.sh`; it
   dispatches `pages.yml` so auto-merged factory PRs redeploy GitHub Pages.
 - Epic roadmap workflow: `.github/workflows/factory-roadmap.yml`,
@@ -71,10 +100,11 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   being added.
 - **Python tools:** standard library only; keep the action notation
   `M/B/G/X/W/E` stable. Run `python3 -m py_compile tools/*.py` when editing.
-- **Browser game (when added):** rules engine stays pure and DOM-free; ghost
-  preview uses the same resolver as the enemy phase; no analytics by default;
-  no backend or account system; portrait-first 360×640 baseline; performance
-  budgets in `docs/gdd.md` §10.6.
+- **Browser game:** the scaffolded shell stays static and side-effect free on
+  mount. Future rules engine stays pure and DOM-free; ghost preview uses the
+  same resolver as the enemy phase; no analytics by default; no backend or
+  account system; portrait-first 360×640 baseline; performance budgets in
+  `docs/gdd.md` §10.6.
 - **Never weaken or remove checks, tests, or verified-walkthrough assertions.**
 - **Factory files** live in `.github/`, `.opencode/`, and `scripts/factory/`.
   Implementation changes must not modify them unless the human-authored issue
