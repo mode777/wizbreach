@@ -1,6 +1,32 @@
+import {
+  createAudioManager,
+  attachGestureUnlock,
+  type AudioManager,
+  type AudioManagerOptions,
+} from '../audio/audio';
+import type { MusicTrack } from '../audio/manifest';
+import {
+  createHaptics,
+  type HapticsManager,
+  type HapticsOptions,
+} from '../a11y/haptics';
+import {
+  createBatterySaverMonitor,
+  createReducedMotionPreference,
+  type BatteryNavigatorLike,
+  type BatterySaverMonitor,
+  type MatchMediaLike,
+} from '../a11y/preferences';
 import { LEVELS, requireLevel } from '../content/levels';
 import type { LevelData } from '../content/types';
 import { renderBoard } from '../render/board';
+import {
+  createAnimationPlayer,
+  createDefaultFxTiming,
+  drawFxOverlay,
+  type AnimationPlayer,
+  type FxTiming,
+} from '../render/fx';
 import {
   baselineIsoLayout,
   createIsoLayout,
@@ -22,7 +48,7 @@ import {
   SAVE_VERSION,
   type ActiveAttempt,
 } from '../state/persist';
-import type { Coord, Direction, Spell } from '../rules/types';
+import type { Coord, Direction, GameEvent, GameState, Spell } from '../rules/types';
 import {
   createController,
   type GameController,
@@ -49,8 +75,10 @@ import { mountTutorial, type TutorialView } from './tutorial';
  * Loads the `wizbreach.v1` save before creating the session and Level Select,
  * seeds progression/settings and any valid active attempt, creates a game store
  * and controller per level start/retry/replay/next/continue, persists attempt
- * history changes and settings, and routes Pause/Settings/Ledger/Victory/
- * Defeat/Ward Secured overlays without mutating the active board. No network.
+ * history changes and settings, routes Pause/Settings/Ledger/Victory/Defeat/
+ * Ward Secured overlays without mutating the active board, and integrates the
+ * Stage 7 audio, haptics, reduced-motion preference, presentation fx, and
+ * focus/live-region accessibility infrastructure. No external network calls.
  */
 
 export type AppScreen =
@@ -88,8 +116,10 @@ interface ActiveGame {
   readonly controller: GameController;
   readonly hud: HudView;
   readonly tutorial: TutorialView;
+  readonly fx: AnimationPlayer;
   readonly canvas: HTMLCanvasElement;
   layout: IsoLayout;
+  revealedEnemyId: string | null;
   unsubscribeController: () => void;
   unsubscribeStore: () => void;
   destroy: () => void;
@@ -97,6 +127,14 @@ interface ActiveGame {
 
 export interface MountAppOptions {
   readonly session?: Session;
+  readonly timing?: FxTiming | null;
+  readonly matchMedia?: MatchMediaLike | null;
+  readonly audio?: AudioManager;
+  readonly audioOptions?: AudioManagerOptions;
+  readonly haptics?: HapticsManager;
+  readonly hapticsOptions?: HapticsOptions;
+  readonly batteryNavigator?: BatteryNavigatorLike | null;
+  readonly batterySaver?: BatterySaverMonitor;
 }
 
 export interface GameHandle {
@@ -106,6 +144,9 @@ export interface GameHandle {
   readonly hud: HudView;
   readonly canvas: HTMLCanvasElement;
   readonly root: HTMLElement;
+  readonly audio: AudioManager;
+  readonly haptics: HapticsManager;
+  readonly fx: AnimationPlayer;
   getState(): AppStateSnapshot;
   getView(): AppViewName;
   getLayout(): IsoLayout;
@@ -144,6 +185,93 @@ function pickFromEvent(
   );
 }
 
+function isEnemyPhaseEvents(events: readonly GameEvent[]): boolean {
+  const hasPlayerAction = events.some(
+    (event) =>
+      event.type === 'cast' ||
+      event.type === 'wizardMoved' ||
+      event.type === 'swap' ||
+      event.type === 'wardPlaced' ||
+      event.type === 'pushStep',
+  );
+  if (hasPlayerAction) {
+    return false;
+  }
+  return events.some(
+    (event) =>
+      event.type === 'enemyMoved' ||
+      event.type === 'enemyAttack' ||
+      event.type === 'enemySpit' ||
+      event.type === 'enemyBlocked' ||
+      event.type === 'enemyStuck' ||
+      event.type === 'coreDamaged' ||
+      event.type === 'turnStarted',
+  );
+}
+
+function describeEvents(
+  events: readonly GameEvent[],
+  state: GameState,
+): string {
+  const parts: string[] = [];
+  for (const event of events) {
+    switch (event.type) {
+      case 'wizardMoved':
+        parts.push(`${event.wizard} moved`);
+        break;
+      case 'cast':
+        parts.push(`${event.wizard} cast ${event.spell}`);
+        break;
+      case 'swap':
+        parts.push(`${event.wizard} swapped with ${event.target}`);
+        break;
+      case 'wardPlaced':
+        parts.push('Ward raised');
+        break;
+      case 'wardRemoved':
+        parts.push('Ward removed');
+        break;
+      case 'enemyMoved':
+        parts.push(`${event.enemyId} moved`);
+        break;
+      case 'enemyAttack':
+        parts.push(`${event.enemyId} attacked Core for ${event.damage}`);
+        break;
+      case 'enemySpit':
+        parts.push(`${event.enemyId} spat at Core for ${event.damage}`);
+        break;
+      case 'enemyBlocked':
+        parts.push(`${event.enemyId} blocked`);
+        break;
+      case 'enemyStuck':
+        parts.push(`${event.enemyId} stuck`);
+        break;
+      case 'coreDamaged':
+        parts.push(
+          `Core minus ${event.amount}, now ${event.hpAfter} of ${state.coreMax}`,
+        );
+        break;
+      case 'enemyDied':
+        parts.push(`${event.enemyId} defeated`);
+        break;
+      case 'turnStarted':
+        parts.push(`Turn ${event.turn}`);
+        break;
+      case 'victory':
+        parts.push('Victory');
+        break;
+      case 'defeat':
+        parts.push('Defeat');
+        break;
+      default:
+        break;
+    }
+  }
+  const core = `Core ${state.coreHp} of ${state.coreMax}`;
+  const body = parts.length > 0 ? `${parts.join('. ')}. ` : '';
+  return `${body}Turn ${state.turn}. ${core}.`;
+}
+
 export function mountApp(
   root: HTMLElement,
   options: MountAppOptions = {},
@@ -172,6 +300,36 @@ export function mountApp(
     });
   };
 
+  const audio =
+    options.audio ?? createAudioManager(options.audioOptions);
+  audio.setMusicEnabled(session.getSetting('music'));
+  audio.setSfxEnabled(session.getSetting('sfx'));
+
+  const battery: BatterySaverMonitor =
+    options.batterySaver ??
+    createBatterySaverMonitor({ navigator: options.batteryNavigator });
+  const haptics =
+    options.haptics ??
+    createHaptics({
+      ...options.hapticsOptions,
+      isEnabled:
+        options.hapticsOptions?.isEnabled ??
+        (() => session.getSetting('haptics')),
+      isReducedMotion:
+        options.hapticsOptions?.isReducedMotion ??
+        (() => session.getSetting('reducedMotion')),
+      isBatterySaver:
+        options.hapticsOptions?.isBatterySaver ??
+        (() => battery.isActive()),
+    });
+  const reducedMotionPreference = createReducedMotionPreference({
+    matchMedia: options.matchMedia,
+  });
+  const fxTiming =
+    options.timing === undefined
+      ? createDefaultFxTiming()
+      : options.timing;
+
   const appColumn = doc.createElement('div');
   appColumn.className = 'app-column';
   appColumn.dataset.testid = 'app';
@@ -195,6 +353,11 @@ export function mountApp(
   let resultView: OverlayView | null = null;
   let wardView: OverlayView | null = null;
   let resultShown: 'victory' | 'defeat' | null = null;
+
+  const activeElement = (): HTMLElement | null =>
+    doc.activeElement instanceof HTMLElement && doc.activeElement !== doc.body
+      ? doc.activeElement
+      : null;
 
   const currentView = (): AppViewName => overlay ?? screen;
 
@@ -257,6 +420,10 @@ export function mountApp(
     return baselineIsoLayout();
   };
 
+  const playMusic = (track: MusicTrack): void => {
+    audio.playMusic(track);
+  };
+
   const showLevelSelect = (options: { clearAttempt?: boolean } = {}): void => {
     clearOverlayView();
     clearResultView();
@@ -273,6 +440,7 @@ export function mountApp(
       persistNow();
     }
     syncRootState();
+    playMusic('menu');
     const attempt = activeAttempt;
     const attemptLevel = attempt
       ? LEVELS.find((level) => level.id === attempt.levelId)
@@ -303,13 +471,14 @@ export function mountApp(
   };
 
   const showVictory = (active: ActiveGame): void => {
+    resultShown = 'victory';
+    screen = 'victory';
+    active.fx.cancel();
     clearOverlayView();
     clearResultView();
     clearWardView();
     overlay = null;
     overlayOpener = null;
-    screen = 'victory';
-    resultShown = 'victory';
     activeAttempt = null;
     persistNow();
     syncRootState();
@@ -342,18 +511,21 @@ export function mountApp(
           showLevelSelect();
         },
         isFinalLevel: active.level.id === 'L5',
+        returnFocusTo: activeElement(),
       },
     );
+    active.hud.announce(`Victory. ${view.victory.stars} of 3 stars.`, 'assertive');
   };
 
   const showDefeat = (active: ActiveGame): void => {
+    resultShown = 'defeat';
+    screen = 'defeat';
+    active.fx.cancel();
     clearOverlayView();
     clearResultView();
     clearWardView();
     overlay = null;
     overlayOpener = null;
-    screen = 'defeat';
-    resultShown = 'defeat';
     syncRootState();
     const state = active.store.getState();
     resultView = mountDefeatCard(
@@ -390,8 +562,10 @@ export function mountApp(
         onLevelSelect: () => {
           showLevelSelect({ clearAttempt: true });
         },
+        returnFocusTo: activeElement(),
       },
     );
+    active.hud.announce('Defeat. Core breached.', 'assertive');
   };
 
   const checkTerminal = (active: ActiveGame): void => {
@@ -424,8 +598,17 @@ export function mountApp(
     active.hud.render(view, active.layout);
     renderBoard(active.canvas, active.layout, view, {
       labels: session.getSetting('labels'),
+      revealedEnemyIds: active.revealedEnemyId
+        ? [active.revealedEnemyId]
+        : [],
       gilded: session.isGildedWardUnlocked(),
     });
+    if (active.fx.isActive()) {
+      const ctx = active.canvas.getContext('2d');
+      if (ctx) {
+        drawFxOverlay(ctx, active.layout, active.fx.getFrame());
+      }
+    }
     if (screen === 'game' && resultShown === null) {
       checkTerminal(active);
     }
@@ -436,19 +619,7 @@ export function mountApp(
     pauseView = null;
   };
 
-  const openPauseFromGame = (): boolean => {
-    if (
-      screen !== 'game' ||
-      overlay !== null ||
-      !game ||
-      game.store.isLocked()
-    ) {
-      return false;
-    }
-    clearOverlayView();
-    overlay = 'pause';
-    overlayOpener = 'game';
-    syncRootState();
+  const mountPause = (returnFocusTo: HTMLElement | null): void => {
     pauseView = mountPauseOverlay(overlayHost, {
       onResume: () => {
         closeOverlay();
@@ -465,25 +636,64 @@ export function mountApp(
       onLevelSelect: () => {
         showLevelSelect();
       },
+      returnFocusTo,
     });
+  };
+
+  const openPauseFromGame = (): boolean => {
+    if (
+      screen !== 'game' ||
+      overlay !== null ||
+      !game ||
+      game.store.isLocked()
+    ) {
+      return false;
+    }
+    game.fx.cancel();
+    const invoker =
+      activeElement() ??
+      contentHost.querySelector<HTMLElement>('.hud-pause-btn');
+    clearOverlayView();
+    overlay = 'pause';
+    overlayOpener = 'game';
+    syncRootState();
+    mountPause(invoker);
     return true;
   };
 
   const openSettingsFrom = (opener: OverlayOpener): boolean => {
+    game?.fx.cancel();
+    const invoker =
+      activeElement() ??
+      (opener === 'levelSelect'
+        ? contentHost.querySelector<HTMLElement>('.ls-settings-btn')
+        : opener === 'pause'
+          ? overlayHost.querySelector<HTMLElement>('.pause-settings-btn')
+          : contentHost.querySelector<HTMLElement>('.hud-pause-btn'));
     clearOverlayView();
     overlay = 'settings';
     overlayOpener = opener;
     syncRootState();
     settingsView = mountSettingsOverlay(overlayHost, {
       session,
+      batterySaver: battery.isActive(),
       onClose: () => {
         closeOverlay();
       },
+      returnFocusTo: invoker,
     });
     return true;
   };
 
   const openLedgerFrom = (opener: OverlayOpener): boolean => {
+    game?.fx.cancel();
+    const invoker =
+      activeElement() ??
+      (opener === 'levelSelect'
+        ? contentHost.querySelector<HTMLElement>('.ls-help-btn')
+        : opener === 'pause'
+          ? overlayHost.querySelector<HTMLElement>('.pause-ledger-btn')
+          : contentHost.querySelector<HTMLElement>('.hud-help-btn'));
     clearOverlayView();
     overlay = 'ledger';
     overlayOpener = opener;
@@ -492,6 +702,7 @@ export function mountApp(
       onClose: () => {
         closeOverlay();
       },
+      returnFocusTo: invoker,
     });
     return true;
   };
@@ -501,6 +712,7 @@ export function mountApp(
       return false;
     }
     const opener = overlayOpener;
+    const closing = overlay;
     clearOverlayView();
     overlay = null;
     overlayOpener = null;
@@ -511,23 +723,14 @@ export function mountApp(
       overlay = 'pause';
       overlayOpener = 'game';
       syncRootState();
-      pauseView = mountPauseOverlay(overlayHost, {
-        onResume: () => {
-          closeOverlay();
-        },
-        onRetry: () => {
-          retry();
-        },
-        onOpenSettings: () => {
-          openSettingsFrom('pause');
-        },
-        onOpenLedger: () => {
-          openLedgerFrom('pause');
-        },
-        onLevelSelect: () => {
-          showLevelSelect();
-        },
-      });
+      mountPause(
+        contentHost.querySelector<HTMLElement>('.hud-pause-btn'),
+      );
+      const target =
+        closing === 'ledger'
+          ? pauseView?.root.querySelector<HTMLElement>('.pause-ledger-btn')
+          : pauseView?.root.querySelector<HTMLElement>('.pause-settings-btn');
+      target?.focus();
     }
     return true;
   };
@@ -559,8 +762,123 @@ export function mountApp(
       requireLevel(id),
       startOptions.attempt ? { attempt: startOptions.attempt } : {},
     );
-    const unsubscribeStore = store.subscribe(() => {
+    const controller = createController({
+      store,
+      labels: session.getSetting('labels'),
+    });
+
+    const playSelectionFeedback = (wizardName?: string | null): void => {
+      audio.playSfx('uiSelect');
+      haptics.emit('select');
+      if (!game) {
+        return;
+      }
       const state = store.getState();
+      const name = wizardName ?? controller.getState().selectedWizard;
+      const wizard = name ? state.wizards[name] : undefined;
+      game.fx.playSelection({
+        unitId: name ?? null,
+        coord: wizard ? { x: wizard.x, y: wizard.y } : null,
+      });
+    };
+
+    const hud = mountHud(
+      contentHost,
+      {
+        onSelectWizard: (wizard: string) => {
+          if (game) {
+            game.fx.cancel();
+            if (controller.selectWizard(wizard)) {
+              playSelectionFeedback(wizard);
+            }
+          } else {
+            controller.selectWizard(wizard);
+          }
+        },
+        onSelectSpell: (spell: Spell) => {
+          if (game) {
+            game.fx.cancel();
+            if (controller.selectSpell(spell)) {
+              playSelectionFeedback();
+            }
+          } else {
+            controller.selectSpell(spell);
+          }
+        },
+        onEndTurn: () => {
+          if (game) {
+            game.fx.cancel();
+          }
+          audio.playSfx('uiTap');
+          controller.endTurn();
+        },
+        onChooseDirection: (direction: Direction) => {
+          if (game) {
+            game.fx.cancel();
+          }
+          controller.chooseDirection(direction);
+        },
+        onHelp: () => {
+          audio.playSfx('uiTap');
+          openLedgerFrom('game');
+        },
+        onPause: () => {
+          audio.playSfx('uiTap');
+          openPauseFromGame();
+        },
+        onUndo: () => {
+          if (game) {
+            game.fx.cancel();
+          }
+          audio.playSfx('uiTap');
+          controller.undo();
+        },
+        onRewind: () => {
+          if (game) {
+            game.fx.cancel();
+          }
+          audio.playSfx('uiTap');
+          controller.rewind();
+        },
+      },
+      { showTerminalCard: false },
+    );
+    hud.root.dataset.view = 'game';
+    const tutorial = mountTutorial(hud.tutorialHost, {
+      session,
+      level,
+      onQuip: () => {
+        audio.playSfx('quip');
+      },
+    });
+    const canvas = hud.canvas;
+
+    const fx = createAnimationPlayer({
+      timing: fxTiming,
+      reducedMotion: session.getSetting('reducedMotion'),
+      onFrame: () => {
+        renderGame();
+      },
+    });
+
+    const active: ActiveGame = {
+      level,
+      store,
+      controller,
+      hud,
+      tutorial,
+      fx,
+      canvas,
+      layout: baselineIsoLayout(),
+      revealedEnemyId: null,
+      unsubscribeController: () => {},
+      unsubscribeStore: () => {},
+      destroy: () => {},
+    };
+
+    let previousState = store.getState();
+    const unsubscribeStore = store.subscribe((snapshot) => {
+      const state = snapshot.state;
       if (state.won) {
         activeAttempt = null;
       } else {
@@ -570,7 +888,95 @@ export function mountApp(
         };
       }
       persistNow();
+
+      if (state !== previousState) {
+        const events = snapshot.lastEvents;
+        if (events.length > 0) {
+          const enemyPhase = isEnemyPhaseEvents(events);
+          fx.play(events, {
+            previousState,
+            nextState: state,
+            enemyPhase,
+            reducedMotion: session.getSetting('reducedMotion'),
+          });
+          dispatchFeedback(events);
+          const announcement = `${describeEvents(events, state)} Preview Core minus ${store.getPreview().totalCoreDamage}.`;
+          hud.announce(announcement, 'polite');
+        } else {
+          fx.cancel();
+          hud.announce(
+            `Turn ${state.turn}. Core ${state.coreHp} of ${state.coreMax}.`,
+            'polite',
+          );
+        }
+        previousState = state;
+      }
     });
+
+    const dispatchFeedback = (events: readonly GameEvent[]): void => {
+      let wardCuePlayed = false;
+      for (const event of events) {
+        switch (event.type) {
+          case 'cast':
+            if (event.spell === 'Bolt') {
+              audio.playSfx('bolt');
+              haptics.emit('cast');
+            } else if (event.spell === 'Gale') {
+              audio.playSfx('gale');
+              haptics.emit('cast');
+            } else if (event.spell === 'Swap') {
+              haptics.emit('cast');
+            } else if (event.spell === 'Ward') {
+              audio.playSfx('wardRaise');
+              haptics.emit('cast');
+              wardCuePlayed = true;
+            }
+            break;
+          case 'wizardMoved':
+            audio.playSfx('move');
+            break;
+          case 'swap':
+            audio.playSfx('swap');
+            break;
+          case 'wardPlaced':
+            if (!wardCuePlayed) {
+              audio.playSfx('wardRaise');
+            }
+            wardCuePlayed = false;
+            break;
+          case 'wardRemoved':
+            audio.playSfx('wardBreak');
+            break;
+          case 'enemyDied':
+            if (event.reason === 'rift') {
+              audio.playSfx('rift');
+            }
+            break;
+          case 'enemyMoved':
+            audio.playSfx('enemyMove');
+            break;
+          case 'enemyBlocked':
+          case 'enemyStuck':
+            audio.playSfx('enemyBlocked');
+            break;
+          case 'coreDamaged':
+            if (event.amount > 0) {
+              audio.playSfx('coreHit');
+              haptics.emit('coreDamage');
+            }
+            break;
+          case 'victory':
+            audio.playSfx('victory');
+            break;
+          case 'defeat':
+            audio.playSfx('defeat');
+            break;
+          default:
+            break;
+        }
+      }
+    };
+
     if (startOptions.clearAttempt === true) {
       activeAttempt = null;
     } else {
@@ -580,57 +986,11 @@ export function mountApp(
       };
     }
     persistNow();
-
-    const controller = createController({
-      store,
-      labels: session.getSetting('labels'),
-    });
-    const hud = mountHud(
-      contentHost,
-      {
-        onSelectWizard: (wizard: string) => {
-          controller.selectWizard(wizard);
-        },
-        onSelectSpell: (spell: Spell) => {
-          controller.selectSpell(spell);
-        },
-        onEndTurn: () => {
-          controller.endTurn();
-        },
-        onChooseDirection: (direction: Direction) => {
-          controller.chooseDirection(direction);
-        },
-        onHelp: () => {
-          openLedgerFrom('game');
-        },
-        onPause: () => {
-          openPauseFromGame();
-        },
-        onUndo: () => {
-          controller.undo();
-        },
-        onRewind: () => {
-          controller.rewind();
-        },
-      },
-      { showTerminalCard: false },
+    playMusic('gameplay');
+    hud.announce(
+      `Turn ${previousState.turn}. Core ${previousState.coreHp} of ${previousState.coreMax}. Preview Core minus ${store.getPreview().totalCoreDamage}.`,
+      'polite',
     );
-    hud.root.dataset.view = 'game';
-    const tutorial = mountTutorial(hud.tutorialHost, { session, level });
-    const canvas = hud.canvas;
-
-    const active: ActiveGame = {
-      level,
-      store,
-      controller,
-      hud,
-      tutorial,
-      canvas,
-      layout: baselineIsoLayout(),
-      unsubscribeController: () => {},
-      unsubscribeStore,
-      destroy: () => {},
-    };
 
     let suppressClick = false;
     let dragCandidate: {
@@ -674,14 +1034,60 @@ export function mountApp(
       releasePointerCapture();
     };
 
+    const updateHoveredEnemy = (event: Event): void => {
+      const coord = pickFromEvent(active.layout, canvas, event);
+      let nextId: string | null = null;
+      if (coord) {
+        const occupant = active.controller
+          .getViewModel()
+          .entities.find(
+            (entity) =>
+              entity.kind === 'enemy' &&
+              entity.coord.x === coord.x &&
+              entity.coord.y === coord.y,
+          );
+        nextId = occupant?.id ?? null;
+      }
+      if (nextId !== active.revealedEnemyId) {
+        active.revealedEnemyId = nextId;
+        renderGame();
+      }
+    };
+
+    const handleCanvasPointerMoveHover = (event: Event): void => {
+      if (dragCandidate) {
+        return;
+      }
+      updateHoveredEnemy(event);
+    };
+
+    const handleCanvasPointerLeave = (): void => {
+      if (active.revealedEnemyId !== null) {
+        active.revealedEnemyId = null;
+        renderGame();
+      }
+    };
+
     const handleCanvasClick = (event: MouseEvent): void => {
+      if (active.fx.isActive() && active.fx.isEnemyPhase()) {
+        active.fx.finish();
+        return;
+      }
+      if (active.fx.isActive()) {
+        active.fx.cancel();
+      }
       if (suppressClick) {
         suppressClick = false;
         return;
       }
       const coord = pickFromEvent(active.layout, canvas, event);
       if (coord) {
-        controller.tapTile(coord);
+        const before = controller.getState();
+        const handled = controller.tapTile(coord);
+        const after = controller.getState();
+        if (handled && after.selectedWizard !== before.selectedWizard) {
+          playSelectionFeedback(after.selectedWizard);
+        }
       } else if (controller.getState().targeting !== null) {
         controller.cancel();
       }
@@ -689,6 +1095,14 @@ export function mountApp(
 
     const handlePointerDown = (event: Event): void => {
       suppressClick = false;
+      if (active.fx.isActive() && active.fx.isEnemyPhase()) {
+        active.fx.finish();
+        suppressClick = true;
+        return;
+      }
+      if (active.fx.isActive()) {
+        active.fx.cancel();
+      }
       const point = event as Partial<MouseEvent> & {
         readonly pointerId?: number;
         readonly isPrimary?: boolean;
@@ -810,6 +1224,8 @@ export function mountApp(
     const eventWindow = doc.defaultView ?? window;
     canvas.addEventListener('click', handleCanvasClick);
     canvas.addEventListener('pointerdown', handlePointerDown);
+    canvas.addEventListener('pointermove', handleCanvasPointerMoveHover);
+    canvas.addEventListener('pointerleave', handleCanvasPointerLeave);
     canvas.addEventListener('lostpointercapture', handleLostPointerCapture);
     eventWindow.addEventListener('pointermove', handlePointerMove, true);
     eventWindow.addEventListener('pointerup', handlePointerUp, true);
@@ -820,11 +1236,15 @@ export function mountApp(
     });
 
     active.unsubscribeController = unsubscribeController;
+    active.unsubscribeStore = unsubscribeStore;
     active.destroy = () => {
       unsubscribeController();
       unsubscribeStore();
+      fx.destroy();
       canvas.removeEventListener('click', handleCanvasClick);
       canvas.removeEventListener('pointerdown', handlePointerDown);
+      canvas.removeEventListener('pointermove', handleCanvasPointerMoveHover);
+      canvas.removeEventListener('pointerleave', handleCanvasPointerLeave);
       canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
       eventWindow.removeEventListener('pointermove', handlePointerMove, true);
       eventWindow.removeEventListener('pointerup', handlePointerUp, true);
@@ -897,30 +1317,70 @@ export function mountApp(
         onLevelSelect: () => {
           showLevelSelect();
         },
+        returnFocusTo: activeElement(),
       },
     );
     return true;
   };
 
   const sessionUnsubscribe = session.subscribe(() => {
-    appColumn.classList.toggle(
-      'is-reduced-motion',
-      session.getSetting('reducedMotion'),
-    );
-    appColumn.classList.toggle(
-      'is-gilded',
-      session.isGildedWardUnlocked(),
-    );
+    syncRootState();
     if (game) {
       game.controller.setLabels(session.getSetting('labels'));
+      game.fx.setReducedMotion(session.getSetting('reducedMotion'));
     }
+    audio.setMusicEnabled(session.getSetting('music'));
+    audio.setSfxEnabled(session.getSetting('sfx'));
     persistNow();
   });
+
+  const batteryUnsubscribe = battery.subscribe((active) => {
+    settingsView?.setBatterySaver(active);
+  });
+
+  const reducedMotionUnsubscribe = reducedMotionPreference.subscribe(
+    (matches) => {
+      if (matches && !session.getSetting('reducedMotion')) {
+        session.setSetting('reducedMotion', true);
+      }
+    },
+  );
+  if (
+    reducedMotionPreference.matches() &&
+    !session.getSetting('reducedMotion')
+  ) {
+    session.setSetting('reducedMotion', true);
+    persistNow();
+  }
+  void battery.refresh();
+
+  const detachGesture = attachGestureUnlock(doc, audio);
+  const handleVisibilityChange = (): void => {
+    void audio.handleVisibility(doc.hidden);
+  };
+  const handleWindowBlur = (): void => {
+    void audio.handleBlur();
+  };
+  const handleWindowFocus = (): void => {
+    void audio.handleFocus();
+  };
+  doc.addEventListener('visibilitychange', handleVisibilityChange);
+  const eventWindow = doc.defaultView;
+  eventWindow?.addEventListener('blur', handleWindowBlur);
+  eventWindow?.addEventListener('focus', handleWindowFocus);
 
   showLevelSelect();
 
   const handle: GameHandle = {
     session,
+    audio,
+    haptics,
+    get fx(): AnimationPlayer {
+      if (!game) {
+        return createAnimationPlayer({ timing: null });
+      }
+      return game.fx;
+    },
     get store(): GameStore {
       if (!game) {
         throw new Error('No active level has been started.');
@@ -958,8 +1418,10 @@ export function mountApp(
       game ? game.layout : baselineIsoLayout(),
     startLevel,
     openPause: openPauseFromGame,
-    openSettings: () => openSettingsFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
-    openLedger: () => openLedgerFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
+    openSettings: () =>
+      openSettingsFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
+    openLedger: () =>
+      openLedgerFrom(screen === 'levelSelect' ? 'levelSelect' : 'game'),
     closeOverlay,
     retry,
     replay,
@@ -970,6 +1432,15 @@ export function mountApp(
       renderGame();
     },
     destroy: () => {
+      reducedMotionUnsubscribe();
+      batteryUnsubscribe();
+      battery.destroy();
+      reducedMotionPreference.destroy();
+      detachGesture();
+      doc.removeEventListener('visibilitychange', handleVisibilityChange);
+      eventWindow?.removeEventListener('blur', handleWindowBlur);
+      eventWindow?.removeEventListener('focus', handleWindowFocus);
+      audio.destroy();
       sessionUnsubscribe();
       clearOverlayView();
       clearResultView();

@@ -491,3 +491,111 @@ describe('Gilded Ward cosmetic palette (T5)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('Stage 7 preference and setting persistence (T5)', () => {
+  it('persists auto-enabled Reduced Motion, independent Music/SFX, and Labels across reload', () => {
+    function createMedia(initial: boolean) {
+      let matches = initial;
+      const listeners = new Set<(event: { matches: boolean }) => void>();
+      const list = {
+        get matches() {
+          return matches;
+        },
+        addEventListener: (
+          _type: string,
+          listener: (event: { matches: boolean }) => void,
+        ) => {
+          listeners.add(listener);
+        },
+        removeEventListener: (
+          _type: string,
+          listener: (event: { matches: boolean }) => void,
+        ) => {
+          listeners.delete(listener);
+        },
+      };
+      return {
+        fn: () => list,
+        set(value: boolean) {
+          matches = value;
+          for (const listener of [...listeners]) {
+            listener({ matches });
+          }
+        },
+      };
+    }
+
+    const media = createMedia(false);
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        ...createDefaultSave(),
+        settings: {
+          music: false,
+          sfx: true,
+          haptics: true,
+          reducedMotion: false,
+          labels: true,
+        },
+      }),
+    );
+    const first = mount();
+    startLevel(first, 'L1');
+    expect(first.controller.getViewModel().labels).toBe(true);
+    expect(
+      first.controller
+        .getViewModel()
+        .entities.filter((entity) => entity.kind === 'enemy')
+        .every((entity) => entity.showLabel),
+    ).toBe(true);
+    expect(first.session.getSetting('music')).toBe(false);
+    expect(first.session.getSetting('sfx')).toBe(true);
+    expect(first.session.getSetting('reducedMotion')).toBe(false);
+
+    // Media-query change auto-enables Reduced Motion and persists it.
+    const remountRoot = document.createElement('div');
+    remountRoot.id = 'app';
+    document.body.append(remountRoot);
+    const remountCanvas = installRecordingCanvas();
+    const second = mountApp(remountRoot, { matchMedia: media.fn });
+    handle = second;
+    second.session.setSetting('sfx', false);
+    media.set(true);
+    expect(second.session.getSetting('reducedMotion')).toBe(true);
+    expect(second.session.getSetting('haptics')).toBe(true);
+    const saved = loadSave();
+    expect(saved.settings).toEqual({
+      music: false,
+      sfx: false,
+      haptics: true,
+      reducedMotion: true,
+      labels: true,
+    });
+    expect(second.root.classList.contains('is-reduced-motion')).toBe(true);
+    expect(second.root.classList.contains('is-gilded')).toBe(false);
+    second.destroy();
+    handle = null;
+    remountCanvas.restore();
+    remountRoot.remove();
+
+    // Reload seeds all five stored settings (music/sfx stay independent).
+    const third = mount();
+    expect(third.session.getSettings()).toEqual({
+      music: false,
+      sfx: false,
+      haptics: true,
+      reducedMotion: true,
+      labels: true,
+    });
+    expect(third.root.classList.contains('is-reduced-motion')).toBe(true);
+    third.session.setSetting('music', true);
+    expect(third.session.getSetting('music')).toBe(true);
+    expect(third.session.getSetting('sfx')).toBe(false);
+    expect(loadSave().settings.music).toBe(true);
+    expect(loadSave().settings.sfx).toBe(false);
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    void ops;
+  });
+});

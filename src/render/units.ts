@@ -108,6 +108,57 @@ function drawSelectionRing(
   ctx.restore();
 }
 
+function drawTargetShape(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  kind: 'bolt' | 'gale-target' | 'gale-direction' | 'swap' | 'ward',
+  color: string,
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.6;
+  if (kind === 'bolt' || kind === 'gale-target') {
+    // Crosshair reticle: shape cue alongside color.
+    ctx.beginPath();
+    ctx.moveTo(center.x - 11, center.y - 8);
+    ctx.lineTo(center.x + 11, center.y - 8);
+    ctx.moveTo(center.x, center.y - 19);
+    ctx.lineTo(center.x, center.y + 3);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(center.x, center.y - 8, 5, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (kind === 'swap') {
+    // Twin opposing chevrons indicate an exchange.
+    ctx.beginPath();
+    ctx.moveTo(center.x - 9, center.y - 6);
+    ctx.lineTo(center.x + 4, center.y - 10);
+    ctx.lineTo(center.x, center.y - 14);
+    ctx.moveTo(center.x + 9, center.y - 2);
+    ctx.lineTo(center.x - 4, center.y + 2);
+    ctx.lineTo(center.x, center.y + 6);
+    ctx.stroke();
+  } else if (kind === 'ward') {
+    // Brick-grid square marks buildable Ward tiles.
+    ctx.strokeRect(center.x - 8, center.y - 12, 16, 10);
+    ctx.beginPath();
+    ctx.moveTo(center.x - 8, center.y - 7);
+    ctx.lineTo(center.x + 8, center.y - 7);
+    ctx.moveTo(center.x, center.y - 12);
+    ctx.lineTo(center.x, center.y - 7);
+    ctx.stroke();
+  } else {
+    // Gale direction cross.
+    ctx.beginPath();
+    ctx.moveTo(center.x - 9, center.y);
+    ctx.lineTo(center.x + 9, center.y);
+    ctx.moveTo(center.x, center.y - 12);
+    ctx.lineTo(center.x, center.y + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawTargetReticle(
   ctx: CanvasRenderingContext2D,
   center: Point,
@@ -153,7 +204,38 @@ function drawHpPips(
     ctx.strokeStyle = index < filled ? BOARD_COLORS.ivory : BOARD_COLORS.disabled;
     ctx.lineWidth = 0.8;
     ctx.stroke();
+    if (index >= filled) {
+      // Empty pips also carry an inner slash so full/empty differ by shape.
+      ctx.beginPath();
+      ctx.moveTo(startX + index * spacing - 1.4, y + 1.4);
+      ctx.lineTo(startX + index * spacing + 1.4, y - 1.4);
+      ctx.stroke();
+    }
   }
+}
+
+function drawStatLabel(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  text: string,
+  yOffset: number,
+): void {
+  ctx.save();
+  ctx.fillStyle = BOARD_COLORS.labelBg;
+  const width = Math.max(26, text.length * 5.4 + 8);
+  const height = 12;
+  const x = center.x - width / 2;
+  const y = center.y + yOffset;
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = BOARD_COLORS.ivory;
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(x, y, width, height);
+  ctx.fillStyle = BOARD_COLORS.ivory;
+  ctx.font = 'bold 8px "Source Code Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, center.x, y + height / 2 + 0.5);
+  ctx.restore();
 }
 
 function drawWizard(
@@ -292,6 +374,15 @@ function drawMite(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.moveTo(x + 5, y + 2);
   ctx.lineTo(x + 7, y + 6);
   ctx.stroke();
+
+  // Round nibbler mouth with ivory zig-zag teeth.
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y - 1);
+  ctx.lineTo(x - 2, y + 1);
+  ctx.lineTo(x, y - 1);
+  ctx.lineTo(x + 2, y + 1);
+  ctx.lineTo(x + 4, y - 1);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -322,8 +413,19 @@ function drawSpitter(ctx: CanvasRenderingContext2D, x: number, y: number): void 
   ctx.beginPath();
   ctx.moveTo(x - 6, y + 4);
   ctx.lineTo(x - 8, y + 8);
+  ctx.moveTo(x, y + 5);
+  ctx.lineTo(x, y + 9);
   ctx.moveTo(x + 4, y + 4);
   ctx.lineTo(x + 6, y + 8);
+  ctx.stroke();
+
+  // Tube snout opening and pot-belly band.
+  ctx.fillStyle = BOARD_COLORS.enemyDark;
+  ctx.beginPath();
+  ctx.arc(x + 17, y - 3.5, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y - 2, 5.5, Math.PI * 0.15, Math.PI * 0.85);
   ctx.stroke();
   ctx.restore();
 }
@@ -351,6 +453,16 @@ function drawBrute(ctx: CanvasRenderingContext2D, x: number, y: number): void {
   ctx.fillRect(x + 10, y - 11, 6, 12);
   ctx.strokeRect(x - 16, y - 11, 6, 12);
   ctx.strokeRect(x + 10, y - 11, 6, 12);
+
+  // Segmented blocky forearm bands.
+  ctx.beginPath();
+  ctx.moveTo(x - 15, y - 6);
+  ctx.lineTo(x - 11, y - 6);
+  ctx.moveTo(x + 11, y - 6);
+  ctx.lineTo(x + 15, y - 6);
+  ctx.moveTo(x - 7, y - 14);
+  ctx.lineTo(x + 7, y - 14);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -374,6 +486,9 @@ function drawEnemy(
     drawMite(ctx, center.x, center.y);
   }
   drawHpPips(ctx, center, entity.hpPips, entity.maxHpPips);
+  if (entity.hp !== null && entity.maxHp !== null) {
+    drawStatLabel(ctx, center, `HP ${entity.hp}/${entity.maxHp}`, 24);
+  }
   if (targeted) {
     drawTargetReticle(ctx, center, BOARD_COLORS.teal);
   }
@@ -544,6 +659,14 @@ export function drawHighlights(
     if (view.targeting.kind === 'ward') {
       drawTileRing(ctx, layout, coord, targetStyle.ring, 1.2, 0.56, true);
     }
+    if (view.targeting.kind !== null) {
+      drawTargetShape(
+        ctx,
+        tileCenter(layout, coord),
+        view.targeting.kind,
+        targetStyle.ring,
+      );
+    }
   }
   if (view.targeting.targetCoord) {
     drawTileRing(
@@ -566,6 +689,9 @@ export function drawUnits(
   layout: IsoLayout,
   view: GameViewModel,
   showLabels: boolean = view.labels,
+  revealLabels: boolean = false,
+  revealedEnemyIds: readonly string[] = [],
+  labelsOverride: boolean = false,
 ): void {
   const entities = [...view.entities].sort((a, b) => {
     const depth =
@@ -588,7 +714,11 @@ export function drawUnits(
         view.targeting.legalTargets.includes(entity.id) ||
         view.targeting.targetId === entity.id;
       drawEnemy(ctx, center, entity, targeted);
-      if (showLabels && entity.idLabel) {
+      const show =
+        (labelsOverride ? showLabels : showLabels || entity.showLabel) ||
+        revealLabels ||
+        revealedEnemyIds.includes(entity.id);
+      if (show && entity.idLabel) {
         drawEnemyIdLabel(ctx, layout, center, entity.idLabel);
       }
     }
@@ -669,6 +799,68 @@ function drawDottedLine(
   ctx.restore();
 }
 
+function drawIntentIcon(
+  ctx: CanvasRenderingContext2D,
+  center: Point,
+  intent: IntentView,
+  color: string,
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.5;
+  const x = center.x - 20;
+  const y = center.y - 32;
+  if (intent.kind === 'MOVE') {
+    // Double chevron for movement.
+    ctx.beginPath();
+    ctx.moveTo(x, y + 4);
+    ctx.lineTo(x + 4, y);
+    ctx.lineTo(x, y - 4);
+    ctx.moveTo(x + 5, y + 4);
+    ctx.lineTo(x + 9, y);
+    ctx.lineTo(x + 5, y - 4);
+    ctx.stroke();
+  } else if (intent.kind === 'SMASH') {
+    // Impact star burst.
+    ctx.beginPath();
+    for (let index = 0; index < 8; index += 1) {
+      const radius = index % 2 === 0 ? 5 : 2.2;
+      const angle = (index * Math.PI) / 4;
+      ctx.lineTo(x + 5 + Math.cos(angle) * radius, y + Math.sin(angle) * radius);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  } else if (intent.kind === 'SPIT') {
+    // Dotted beam nodes.
+    for (let index = 0; index < 3; index += 1) {
+      ctx.beginPath();
+      ctx.arc(x + 2 + index * 5, y, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (intent.kind === 'BLOCKED') {
+    // Shield outline.
+    ctx.beginPath();
+    ctx.moveTo(x + 5, y - 5);
+    ctx.lineTo(x + 10, y - 3);
+    ctx.lineTo(x + 9, y + 3);
+    ctx.lineTo(x + 5, y + 6);
+    ctx.lineTo(x + 1, y + 3);
+    ctx.lineTo(x, y - 3);
+    ctx.closePath();
+    ctx.stroke();
+  } else {
+    // Stuck cross.
+    ctx.beginPath();
+    ctx.moveTo(x + 1, y - 4);
+    ctx.lineTo(x + 9, y + 4);
+    ctx.moveTo(x + 9, y - 4);
+    ctx.lineTo(x + 1, y + 4);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawBadge(
   ctx: CanvasRenderingContext2D,
   layout: IsoLayout,
@@ -676,13 +868,17 @@ function drawBadge(
   intent: IntentView,
 ): void {
   const text = intent.badge;
-  const width = Math.max(28, text.length * 6 + 10);
-  const height = 15;
+  const kindText = intent.kind;
+  const width = Math.max(
+    28,
+    Math.max(text.length, kindText.length) * 6 + 10,
+  );
+  const height = 26;
   const x = Math.min(
     Math.max(center.x - width / 2, 2),
     layout.canvasWidth - width - 2,
   );
-  const y = Math.max(2, center.y - 40);
+  const y = Math.max(2, center.y - 58);
   const color = intentColor(intent);
 
   ctx.save();
@@ -692,10 +888,12 @@ function drawBadge(
   ctx.lineWidth = 1.2;
   ctx.strokeRect(x, y, width, height);
   ctx.fillStyle = BOARD_COLORS.ivory;
-  ctx.font = 'bold 9px "Source Code Pro", monospace';
+  ctx.font = 'bold 7px "Source Code Pro", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + width / 2, y + height / 2 + 0.5);
+  ctx.fillText(kindText, x + width / 2, y + 7);
+  ctx.font = 'bold 9px "Source Code Pro", monospace';
+  ctx.fillText(text, x + width / 2, y + 18);
   ctx.restore();
 }
 
@@ -719,6 +917,7 @@ export function drawIntentOverlays(
       const core = tileCenter(layout, view.coreCoord);
       drawDottedLine(ctx, center, core, BOARD_COLORS.danger);
     }
+    drawIntentIcon(ctx, center, intent, intentColor(intent));
     drawBadge(ctx, layout, center, intent);
   }
 }

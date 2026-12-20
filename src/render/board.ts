@@ -108,16 +108,37 @@ function drawWalls(
   view: GameViewModel,
 ): void {
   for (const wall of view.walls) {
+    const center = tileCenter(layout, wall);
+    const height = 22;
     drawPrism(
       ctx,
       layout,
       wall,
-      18,
+      height,
       BOARD_COLORS.wallTop,
       BOARD_COLORS.wallLeft,
       BOARD_COLORS.wallRight,
       BOARD_COLORS.wallStroke,
     );
+    // Raised stone block seams and pale cap mark walls as solid masonry even
+    // without color.
+    ctx.save();
+    ctx.strokeStyle = BOARD_COLORS.wallStroke;
+    ctx.lineWidth = 1;
+    const hw = layout.halfWidth * 0.72;
+    const hh = layout.halfHeight * 0.72;
+    const capY = center.y - height;
+    ctx.beginPath();
+    ctx.moveTo(center.x - hw * 0.5, capY - hh * 0.5);
+    ctx.lineTo(center.x + hw * 0.5, capY + hh * 0.5);
+    ctx.moveTo(center.x + hw * 0.5, capY - hh * 0.5);
+    ctx.lineTo(center.x - hw * 0.5, capY + hh * 0.5);
+    ctx.moveTo(center.x - hw, capY - hh * 0.15);
+    ctx.lineTo(center.x - hw, center.y - hh * 0.35);
+    ctx.moveTo(center.x + hw, capY + hh * 0.15);
+    ctx.lineTo(center.x + hw, center.y + hh * 0.15);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -136,9 +157,35 @@ function drawRifts(
     );
     const center = tileCenter(layout, rift);
     ctx.save();
-    ctx.strokeStyle = BOARD_COLORS.riftRim;
-    ctx.lineWidth = 1.5;
+    // Open-hole inner diamond with a spiral glyph silhouette.
+    const inner = tileVertices(layout, rift).map((point) => ({
+      x: center.x + (point.x - center.x) * 0.55,
+      y: center.y + (point.y - center.y) * 0.55,
+    }));
+    fillPolygon(
+      ctx,
+      inner,
+      '#05040B',
+      BOARD_COLORS.riftRim,
+      1.2,
+    );
+    ctx.strokeStyle = BOARD_COLORS.riftGlow;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let index = 0; index <= 28; index += 1) {
+      const angle = (index / 28) * Math.PI * 3.5;
+      const radius = 2 + (index / 28) * layout.halfHeight * 0.5;
+      const x = center.x + Math.cos(angle) * radius;
+      const y = center.y + Math.sin(angle) * radius * 0.55;
+      if (index === 0) {
+        ctx.moveTo(x, y);
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
     ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.ellipse(
       center.x,
@@ -200,8 +247,28 @@ function drawCore(
     ctx.moveTo(center.x - 6, glowY + 6);
     ctx.lineTo(center.x - 1, glowY + 12);
     ctx.lineTo(center.x + 4, glowY + 8);
+    ctx.moveTo(center.x + 1, glowY + 2);
+    ctx.lineTo(center.x + 6, glowY + 9);
     ctx.stroke();
   }
+  // Numeric Core readout accompanies the pips/dim state.
+  const coreLabel = `Core ${hp}/${max}`;
+  const labelWidth = coreLabel.length * 5.4 + 8;
+  const labelX = Math.min(
+    Math.max(center.x - labelWidth / 2, 2),
+    layout.canvasWidth - labelWidth - 2,
+  );
+  const labelY = Math.max(2, center.y - 50);
+  ctx.fillStyle = BOARD_COLORS.labelBg;
+  ctx.fillRect(labelX, labelY, labelWidth, 12);
+  ctx.strokeStyle = BOARD_COLORS.gold;
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(labelX, labelY, labelWidth, 12);
+  ctx.fillStyle = BOARD_COLORS.ivory;
+  ctx.font = 'bold 8px "Source Code Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(coreLabel, labelX + labelWidth / 2, labelY + 6.5);
   ctx.restore();
 }
 
@@ -214,22 +281,41 @@ function drawWard(
     return;
   }
   ctx.save();
-  ctx.globalAlpha = 0.8;
+  ctx.globalAlpha = 0.82;
   drawPrism(
     ctx,
     layout,
     view.ward,
-    16,
+    18,
     BOARD_COLORS.wardLight,
     BOARD_COLORS.wardMid,
     BOARD_COLORS.wardDark,
     BOARD_COLORS.wardLight,
   );
+  // Mint glass brick grid: row + vertical seam make Ward legible without
+  // relying on its color.
+  const center = tileCenter(layout, view.ward);
+  const hw = layout.halfWidth * 0.72;
+  const hh = layout.halfHeight * 0.72;
+  const topY = center.y - 18;
+  ctx.strokeStyle = BOARD_COLORS.wardLight;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(center.x - hw, topY);
+  ctx.lineTo(center.x, topY + hh);
+  ctx.lineTo(center.x + hw, topY);
+  ctx.moveTo(center.x - hw * 0.5, topY + hh * 0.5);
+  ctx.lineTo(center.x - hw * 0.5, center.y + hh * 0.5);
+  ctx.moveTo(center.x + hw * 0.5, topY + hh * 0.5);
+  ctx.lineTo(center.x + hw * 0.5, center.y + hh * 0.5);
+  ctx.stroke();
   ctx.restore();
 }
 
 export interface DrawBoardOptions {
   readonly labels?: boolean;
+  readonly revealLabels?: boolean;
+  readonly revealedEnemyIds?: readonly string[];
   readonly gilded?: boolean;
 }
 
@@ -249,7 +335,15 @@ export function drawBoard(
   drawRifts(ctx, layout, view);
   drawCore(ctx, layout, view, options.gilded === true);
   drawWard(ctx, layout, view);
-  drawUnits(ctx, layout, view, options.labels ?? view.labels);
+  drawUnits(
+    ctx,
+    layout,
+    view,
+    options.labels ?? view.labels,
+    options.revealLabels === true,
+    options.revealedEnemyIds ?? [],
+    options.labels !== undefined,
+  );
   drawIntentOverlays(ctx, layout, view);
   ctx.restore();
 }
@@ -258,6 +352,8 @@ export function drawBoard(
 export interface RenderBoardOptions {
   readonly devicePixelRatio?: number;
   readonly labels?: boolean;
+  readonly revealLabels?: boolean;
+  readonly revealedEnemyIds?: readonly string[];
   readonly gilded?: boolean;
 }
 
@@ -293,6 +389,8 @@ export function renderBoard(
   ctx.clearRect(0, 0, layout.canvasWidth, layout.canvasHeight);
   drawBoard(ctx, layout, view, {
     labels: options.labels,
+    revealLabels: options.revealLabels,
+    revealedEnemyIds: options.revealedEnemyIds,
     gilded: options.gilded,
   });
   return true;

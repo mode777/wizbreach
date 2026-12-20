@@ -2,6 +2,7 @@ import type { LevelData } from '../content/types';
 import { enemyCardCopy } from '../content/reference';
 import type { EnemyKind } from '../rules/types';
 import type { Session } from '../state/session';
+import { createFocusTrap, type FocusTrapHandle } from '../a11y/focus';
 import { applyMinTarget, makeElement } from './dom';
 
 /**
@@ -19,6 +20,7 @@ export interface TutorialOptions {
   readonly session: Session;
   readonly level: LevelData;
   readonly timers?: TutorialTimers;
+  readonly onQuip?: (text: string) => void;
 }
 
 export interface TutorialView {
@@ -63,12 +65,15 @@ export function mountTutorial(
   );
   let activeKind: EnemyKind | null = null;
   let enemyCardElement: HTMLElement | null = null;
+  let enemyCardTrap: FocusTrapHandle | null = null;
 
   const dismissEnemyCard = (): boolean => {
     if (activeKind === null) {
       return false;
     }
     activeKind = null;
+    enemyCardTrap?.destroy();
+    enemyCardTrap = null;
     enemyCardElement?.remove();
     enemyCardElement = null;
     return true;
@@ -83,6 +88,7 @@ export function mountTutorial(
     const card = makeElement(doc, 'section', 'enemy-card');
     card.dataset.enemy = kind;
     card.setAttribute('role', 'dialog');
+    card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-label', `New Breaching: ${kind}`);
     const heading = makeElement(doc, 'h2', 'enemy-card-title');
     heading.textContent = `NEW BREACHING: ${kind.toUpperCase()}`;
@@ -115,6 +121,14 @@ export function mountTutorial(
     card.append(heading, name, hp, pips, movement, attack, special, dismiss);
     enemyCardElement = card;
     root.append(card);
+    enemyCardTrap = createFocusTrap(card, {
+      doc,
+      onEscape: () => {
+        dismissEnemyCard();
+        showEnemyCard();
+      },
+    });
+    enemyCardTrap.activate();
   };
 
   const showEnemyCard = (kind?: EnemyKind): boolean => {
@@ -212,6 +226,7 @@ export function mountTutorial(
     }
     quipIndex = index;
     currentQuip = text;
+    options.onQuip?.(text);
     const bubble = makeElement(doc, 'aside', 'quip-bubble');
     bubble.setAttribute('role', 'status');
     bubble.setAttribute('aria-live', 'polite');
@@ -267,6 +282,8 @@ export function mountTutorial(
     destroy: () => {
       clearQuipTimer();
       clearQuipElement();
+      enemyCardTrap?.destroy();
+      enemyCardTrap = null;
       doc.removeEventListener('click', onFirstTap, true);
       doc.removeEventListener('pointerdown', onFirstTap, true);
       root.remove();

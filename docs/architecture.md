@@ -11,14 +11,18 @@ The repository contains the design package, a dependency-free Python 3
 reference engine, the pure TypeScript rules engine under `src/rules/`, canonical
 L1–L5 level content with validation and oracle-parity tests under
 `src/content/`/`tests/content/`, and a TypeScript + Vite browser app with the
-Stage 5–6 UX layer implemented: Level Select entry with saved-attempt Continue,
-L1–L5 playable through the UI, plain Canvas2D isometric board, tap/optional-drag
-controller, working Undo/Rewind/Retry, `wizbreach.v1` `localStorage`
-persistence of best stars/unlocks/settings and an optional active attempt,
-cosmetic Gilded Ward palette at 15/15, and full overlays/result cards.
-`src/shell.ts` remains as a legacy static shell. Stage 7 audio/VFX/haptics/
-reduced-motion runtime effects and accessibility polish, and the Stage 8 PWA
-service worker plus Playwright E2E checks remain deferred to later stages.
+Stage 5–7 UX and polish layer implemented: Level Select entry with
+saved-attempt Continue, L1–L5 playable through the UI, plain Canvas2D isometric
+board, tap/optional-drag controller, working Undo/Rewind/Retry, `wizbreach.v1`
+`localStorage` persistence of best stars/unlocks/settings and an optional active
+attempt, cosmetic Gilded Ward palette at 15/15, full overlays/result cards,
+local Web Audio music/SFX with independent mute and silent fallback,
+GDD §6.3 motion playback with Reduced Motion crossfades, haptics, upgraded
+color-independent visual cues, focus-trapped dialogs/roving Ledger tabs/live
+regions, responsive/reflow guards, and asset budgets. `src/shell.ts` remains as
+a legacy static shell. Stage 8 PWA/offline caching, final load/TTI
+verification, Playwright E2E checks, and deployment verification remain
+deferred.
 
 | Area | Files | Contract |
 |---|---|---|
@@ -28,15 +32,16 @@ service worker plus Playwright E2E checks remain deferred to later stages.
 | Solver | `tools/solver.py` | Breadth-first turn solver used for small-squad verification (L1–L2) |
 | Browser rules engine | `src/rules/*.ts`, `tests/rules/` | Pure, immutable, DOM-free TypeScript rules core (R1 mechanics, R2 preview, R5 stars); shared enemy-phase resolver; ordered events/intents; unit, fuzz, and purity tests |
 | Level content and validation | `src/content/levels/L1.json`–`L5.json`, `src/content/*.ts`, `vite.config.ts`, `tests/content/` | Canonical GDD §10.3 JSON validated on load and at Vite build start; `M/B/G/X/W/E` action parser; level-to-state builder; TypeScript replay, golden preview, build-validation, and Python oracle-parity tests |
-| Browser app and Stage 5–6 UX layer | `index.html`, `src/main.ts`, `src/styles.css`, `src/content/reference.ts`, `src/state/*`, `src/render/*`, `src/ui/*`, `src/shell.ts` | Launches into Level Select (`SCR-LS`) with saved-star/unlock display and a Continue affordance for a valid active attempt, plays L1–L5 to 3★ through tap/optional-drag DOM/canvas UI, renders Pause/Settings/Rules Ledger/enemy cards/coach marks/quips/Victory/Defeat/Ward Secured, supports Undo/Rewind/Retry, applies the cosmetic Gilded palette at 15/15, and persists best stars/unlocks/settings/active attempt to `wizbreach.v1` (`< 50 KB`, silent fallback on corrupt/version mismatch) with no network calls; `shell.ts` remains a legacy static shell |
-| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `tests/` | Strict TypeScript + Vite build with content validation hook; ESLint + typescript-eslint; Vitest (jsdom for shell/game/HUD/overlay/result/tutorial/view-state, node for rules/content/iso/view-model/controller); base-path, build-output, rules, content, render, UI, session, campaign, and view-state tests |
+| Browser app and Stage 5–7 UX/polish layer | `index.html`, `src/main.ts`, `src/styles.css`, `src/content/reference.ts`, `src/state/*`, `src/render/*`, `src/audio/*`, `src/a11y/*`, `src/ui/*`, `src/shell.ts`, `scripts/check-assets.mjs` | Launches into Level Select (`SCR-LS`) with saved-star/unlock display and a Continue affordance for a valid active attempt, plays L1–L5 to 3★ through tap/optional-drag DOM/canvas UI, renders Pause/Settings/Rules Ledger/enemy cards/coach marks/quips/Victory/Defeat/Ward Secured, supports Undo/Rewind/Retry, applies the cosmetic Gilded palette at 15/15, and persists best stars/unlocks/settings/active attempt to `wizbreach.v1` (`< 50 KB`, silent fallback on corrupt/version mismatch); Stage 7 adds local audio manager, haptics/preferences, GDD §6.3 motion playback/Reduced Motion, color-independent cues, focus traps/live regions, responsive/reflow CSS, and 800 KB/1.25 MB asset-budget auditing; no external requests; `shell.ts` remains a legacy static shell |
+| Browser tooling and tests | `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`, `vitest.config.ts`, `eslint.config.js`, `scripts/check-assets.mjs`, `tests/` | Strict TypeScript + Vite build with content validation hook and `assetsInlineLimit: 0` for emitted local audio; ESLint + typescript-eslint; Vitest (jsdom for shell/game/HUD/overlay/result/tutorial/view-state/audio-a11y, node for rules/content/iso/view-model/controller/budget); `npm run check:assets` budget audit; base-path, build-output, rules, content, render/motion/board/units, UI/a11y, audio/budget, session, campaign, animation, responsive, and view-state tests |
 | Project docs | `docs/README.md`, `docs/project-context.md`, `docs/requirements/` | Overview, factory context, living requirements |
 | Pages preview / deploy | `site/index.html`, `.github/workflows/pages.yml` | Workflow builds and deploys `dist/` now that `package.json` exists; `site/index.html` remains only as the legacy fallback |
 | Factory hooks | `scripts/factory/checks.sh`, `scripts/factory/e2e.sh`, `scripts/factory/post_merge.sh` | `checks.sh` auto-detects npm `test`/`lint` and runs `tools/verify.py`; `e2e.sh` skips because no `e2e` script exists yet; `post_merge.sh` dispatches Pages after auto-merge |
 
 **Verification commands:** `npm test`, `npm run lint`, `npm run typecheck`,
-`npm run build`, `VITE_BASE_PATH=/wizbreach/ npm run build`, and
-`python3 tools/verify.py` from the repository root.
+`npm run build`, `VITE_BASE_PATH=/wizbreach/ npm run build`,
+`npm run check:assets`, and `python3 tools/verify.py` from the repository
+root.
 **No backend, no network calls, no RNG** in the rules or play loop. The only
 storage boundary is `src/state/persist.ts` (`wizbreach.v1` `localStorage`).
 
@@ -48,12 +53,14 @@ Implemented today: `src/rules/`, `src/content/` (including pure `reference.ts`),
 seeded from loaded progression, `src/state/persist.ts` as the single
 `wizbreach.v1` `localStorage` boundary, the pure isometric/view-model modules
 under `src/render/`, the Canvas2D board/unit renderers with gilded Core palette
-option, and the `src/ui/` controller, full HUD, Level Select with Continue,
-Pause/Settings overlays, Rules Ledger, tutorial (enemy cards/coach marks/quips),
-result cards, and the `app.ts` view-state machine mounted by `src/main.ts`.
-`src/shell.ts` is retained as a legacy static shell. Stage 7 audio/VFX/haptics/
-reduced-motion runtime effects and accessibility polish, and Stage 8 `sw.ts` /
-E2E remain deferred.
+option, pure `src/render/motion.ts` timelines and non-gating `src/render/fx.ts`
+playback, local `src/audio/` manifest/Web Audio manager and budget evaluator,
+`src/a11y/` preferences/haptics/focus helpers, and the `src/ui/` controller,
+full HUD, Level Select with Continue, Pause/Settings overlays, Rules Ledger,
+tutorial (enemy cards/coach marks/quips), result cards, and the `app.ts`
+view-state machine mounted by `src/main.ts`. `src/shell.ts` is retained as a
+legacy static shell. Stage 8 `sw.ts` PWA/offline caching, final load/TTI
+verification, Playwright E2E, and deployment verification remain deferred.
 
 ```
 src/
@@ -61,12 +68,18 @@ src/
   content/   L1–L5 JSON + schema/ID validation, walkthrough parser, level builder, pure reference copy/share
   state/     store.ts immutable game store with Undo/Rewind attempt history; session.ts in-memory progression/settings seeded from save;
              persist.ts single localStorage boundary (wizbreach.v1)
-  render/    iso.ts + viewModel.ts (pure), board.ts + units.ts (plain Canvas2D), theme.ts (board + gilded Core palettes); VFX/PixiJS deferred
-  ui/        controller.ts input state machine, hud.ts HUD/preview drawer + Undo/Rewind, levelSelect.ts with Continue,
-             overlays.ts, ledger.ts, tutorial.ts, resultCards.ts, dom.ts, app.ts composition/persistence lifecycle; audio deferred
-  main.ts    composition root mounting the Stage 5–6 app into #app
+  render/    iso.ts + viewModel.ts + motion.ts (pure), board.ts + units.ts + theme.ts (plain Canvas2D cues/gilded Core),
+             fx.ts (injectable-clock Canvas2D timeline playback, Reduced Motion crossfades, reusable board fx overlay)
+  audio/     manifest.ts (local ?url asset map), audio.ts (single Web Audio manager, unlock/pre-decode/gains/fallback),
+             budget.ts (pure 800 KB audio / 1.25 MB art+audio evaluator), assets/*.wav (local compressed-size cues/loops)
+  a11y/      preferences.ts (injectable matchMedia reduced-motion + best-effort battery-saver adapters),
+             haptics.ts (10 ms select/cast, 25 ms double Core pulse, suppression), focus.ts (dialog trap/restore/Escape)
+  ui/        controller.ts input state machine, hud.ts HUD/preview drawer + Undo/Rewind + live regions, levelSelect.ts with Continue,
+             overlays.ts, ledger.ts (roving tabs), tutorial.ts, resultCards.ts, dom.ts, app.ts composition/persistence/audio/fx/focus lifecycle
+  main.ts    composition root mounting the Stage 5–7 app into #app
   shell.ts   legacy static placeholder shell rendered into #app
-  sw.ts      service-worker precache (future PWA stage)
+  scripts/   check-assets.mjs emitted dist asset-budget audit (npm run check:assets)
+  sw.ts      service-worker precache (future Stage 8 PWA stage)
 ```
 
 ### Implemented rules engine (`src/rules/`)
@@ -193,8 +206,18 @@ src/
   the only storage activity is expected `wizbreach.v1` `localStorage` reads/
   writes through `persist.ts` (no unrelated keys, saved value `< 50 KB`).
   Corrupt/version-mismatched saves and invalid attempts fall back silently to
-  defaults. Audio/VFX/haptics/reduced-motion runtime effects (Stage 7) and PWA/
-  E2E (Stage 8) remain deferred.
+  defaults. Stage 7 audio/motion/haptics/reduced-motion, accessibility, and
+  asset-budget contracts are implemented; Stage 8 PWA/offline caching, final
+  load/TTI verification, Playwright E2E, and deployment verification remain
+  deferred.
+- **Stage 7 tests:** `tests/render/motion.test.ts` (T1 GDD timings/Reduced
+  Motion), `tests/game/animation.test.ts` (T2 injectable playback/non-gating
+  app wiring), `tests/audio/audio.test.ts` (T3 Web Audio unlock/decode/mute/
+  fallback), `tests/a11y/haptics-preferences.test.ts` (T4 matchMedia/battery/
+  haptics), `tests/audio/asset-budget.test.ts` (T9 budget/build audit),
+  `tests/render/units.test.ts` + `tests/render/board.test.ts` (T6 silhouettes/
+  cues/labels), `tests/ui/accessibility.test.ts` (T7 focus/tabs/live/reflow),
+  and `tests/game/responsive.test.ts` (T8 viewport/reflow CSS guards).
 - **Tests:** `tests/render/iso.test.ts` (picking/DPR),
   `tests/ui/viewModel.test.ts` (selectors/all spells/trajectory/labels/share/
   Undo-Rewind labels), `tests/ui/controller.test.ts` (selection/targeting/Gale
@@ -253,9 +276,67 @@ src/
   sequences, total Core damage, and post-action state along every reference
   walkthrough.
 
+### Stage 7 polish architecture (`src/audio/`, `src/a11y/`, `src/render/motion.ts`, `src/render/fx.ts`, `src/ui/app.ts`, `src/styles.css`)
+
+- **Audio service (`src/audio/`):** `manifest.ts` imports every local `.wav`
+  through Vite's `?url` pipeline (no external URLs, no runtime dependencies) and
+  exposes music (`menu`, `gameplay`) plus SFX cues. `audio.ts` owns one Web
+  Audio context unlocked by the first user gesture, resumes it, pre-decodes the
+  manifest, and stores buffers; music and SFX use independent gain nodes and
+  toggles, music switches tracks, SFX cues fire short one-shot sources, and
+  blur/visibility suspends playback. Missing AudioContext, failed
+  resume/fetch/decode, or unsupported browsers resolve to silent no-ops with no
+  console output. `budget.ts` is a pure evaluator for the 800 KB audio / 1.25 MB
+  art+audio limits; `scripts/check-assets.mjs` audits emitted `dist/` (or local
+  source audio before a build) and is wired as `npm run check:assets`.
+  `vite.config.ts` sets `assetsInlineLimit: 0` so audio is emitted as local
+  files resolved relative to the JS chunk (`import.meta.url`) or the configured
+  base (`/wizbreach/assets/...`) rather than inlined data URIs. Audio owns no
+  rules, storage, or network logic.
+- **Accessibility helpers (`src/a11y/`):** `preferences.ts` wraps
+  `matchMedia('(prefers-reduced-motion: reduce)')` and best-effort
+  `navigator.getBattery()` behind injectable adapters that fail closed
+  (preference off / not battery-saving on missing/throwing/rejected APIs).
+  `haptics.ts` emits 10 ms select/cast taps and a 25 ms double pulse for Core
+  damage, suppressed under Reduced Motion, battery-saver, off toggle, or
+  unsupported vibration without discarding the stored toggle.
+  `focus.ts` provides focus-entry/Tab-trap/Escape/restore for dialogs. App
+  wiring auto-enables and persists Reduced Motion on load/media changes,
+  renders Settings' Haptics disabled reason (Reduced Motion or battery saver),
+  places focus traps on Pause/Settings/Ledger/tutorial enemy cards/result cards,
+  and feeds polite/assertive live regions for turn/preview/action/result
+  changes. Overlays remain stateless and never dispatch actions.
+- **Motion and fx (`src/render/motion.ts`, `src/render/fx.ts`):** `motion.ts`
+  is pure: it maps committed rules events to GDD §6.3 steps (select 80 ms;
+  move 140 ms/tile; Bolt 200 ms; Gale 160 + 110/tile + 220 impact; Rift 320;
+  Swap 240; Ward 180/160; enemy 140/260; result 600; turn 150; every step
+  <= 600 ms) and transforms timelines to Reduced Motion crossfade-only steps
+  with no translate, lift, shake, or nudge. `fx.ts` replays timelines with
+  injectable clock/rAF over already-resolved states, exposes frame/step data,
+  supports `finish`/`cancel`/`destroy`, and draws presentation-only effects
+  without mutating rules state. `app.ts` starts playback from committed store
+  events while keeping state and input immediate, finishes during-enemy-phase
+  taps without dispatching, cancels stale animation on new actions/Undo/Rewind/
+  overlay/destroy, and applies Reduced Motion toggles immediately.
+- **Visual cues and responsive CSS (`src/render/board.ts`/`units.ts`,
+  `src/styles.css`):** Canvas2D draws diorama terrain treatments, distinct
+  wizard/enemy silhouettes, raised Wall/hatched stone, open Rift with inner
+  hole + spiral glyph, mint Ward brick grid, non-color intent icons plus kind
+  and numeric text, numeric HP/Core labels, shape+color targeting cues, and
+  Labels-gated or temporary enemy IDs. CSS keeps centered capped columns,
+  wrapping bars/cards/actions, scrollable overlays, safe areas, >=44 px
+  controls (48 px Gale arrows), 200% text reflow without clipping nowrap/fixed
+  heights, and Reduced Motion opacity crossfades with transforms suppressed.
+- **Module boundaries:** `src/audio/` has no rules/storage/network ownership
+  beyond local asset fetches after gesture unlock; `src/a11y/` is pure/DOM
+  adapter code; `motion.ts` is pure and DOM-free; `fx.ts` reads resolved state
+  only; `persist.ts` remains the single `localStorage` boundary; `rules/`
+  stays pure/immutable/DOM-free. `app.ts` alone coordinates audio, haptics,
+  fx, preferences, session, store, and persistence.
+
 ### Renderer decision
 
-**Stage 4–6 use plain Canvas2D with zero new runtime dependencies.** A 5×5
+**Stage 4–7 use plain Canvas2D with zero new runtime dependencies.** A 5×5
 board with roughly ten units, HP pips, highlights, trajectory markers, and
 intent badges is tiny enough to draw directly with Canvas2D, keeping the bundle
 lean and avoiding a WebGL context dependency. DPR is capped at 2 and the board
@@ -267,12 +348,15 @@ consumer of rules-derived state. Stage 5 adds Swap/Ward highlight styles, Gale
 trajectory markers, and Labels-gated enemy ID tags within the same Canvas2D
 path; Stage 6 adds a `gilded` render option that swaps the Core to
 `GILDED_CORE_COLORS` (paired with the `.app-column.is-gilded` CSS gold-trim
-overrides) without mutating state. React/overlays remain DOM elements.
+overrides) without mutating state; Stage 7 upgrades silhouettes, terrain
+treatments, non-color intent/targeting cues, and numeric labels, with
+`fx.ts` drawing presentation-only overlays. React/overlays remain DOM elements.
 
-**PixiJS and VFX are deferred to a later polish stage.** PixiJS batched sprites,
-particles, shader FX, and screen-nudge variants can replace or augment the
-Canvas2D draw path once the gameplay slice is complete; the pure iso/view-model
-contracts are renderer-agnostic. No PixiJS dependency is added now.
+**PixiJS remains deferred.** Stage 7 implements lightweight Canvas2D fx
+timelines in `src/render/fx.ts`; PixiJS batched sprites, particles, and shader
+FX can replace or augment the Canvas2D draw path later, and the pure
+iso/view-model/motion contracts remain renderer-agnostic. No PixiJS dependency
+is added now.
 
 ### PWA decision
 
@@ -296,11 +380,14 @@ Vite `base` is resolved by `resolveBasePath` in `vite.config.ts`:
 - `./` itself is preserved for local previews and relative hosting.
 
 The build emits `/wizbreach/assets/...` URLs for the project-site base and
-`./assets/...` URLs for the relative base. Source and build output must not
-hard-code root-absolute `/assets/` URLs; the dev entry `/src/main.ts` in
-`index.html` is rewritten by Vite according to `base`. The favicon is an inline
-data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
-`tests/build-output.test.ts` cover both modes.
+`./assets/...` (or `new URL(..., import.meta.url)` relative to the JS chunk)
+URLs for the relative base. Imported audio assets follow the same local Vite
+pipeline with `assetsInlineLimit: 0` so `.wav` files are emitted locally rather
+than inlined. Source and build output must not hard-code root-absolute
+`/assets/` URLs; the dev entry `/src/main.ts` in `index.html` is rewritten by
+Vite according to `base`. The favicon is an inline data URI to avoid a stray
+`/favicon.ico` request. `tests/base-path.test.ts`, `tests/build-output.test.ts`,
+and `tests/audio/asset-budget.test.ts` cover both modes.
 
 ### Module boundaries and dependency direction
 
@@ -330,16 +417,21 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
   on `content/levels` for canonical metadata). `render/` reads state and never mutates it
   (`iso.ts` and `viewModel.ts` are pure; `board.ts`/`units.ts` draw Canvas2D);
   `ui/` dispatches actions and never re-implements rules, and `ui/app.ts` is the
-  only UI module that calls `persist.ts`; `audio/` (deferred) is a service
-  invoked by `ui/` or `main.ts` and has no DOM/rules ownership. Neither
+  only UI module that calls `persist.ts`; `audio/` is a service invoked by
+  `ui/app.ts` with no rules/storage ownership (only local asset fetches after
+  the first gesture unlocks it). Neither
   `render/` nor `ui/` directly imports `localStorage`/storage/network APIs.
 - **`src/ui/app.ts`** is the view-state machine/composition root: load the
   save before creating session/Level Select, seed progression/settings and any
-  valid active attempt, create a fresh store/controller per level start/
-  retry/replay/next or restore one from the saved attempt on Continue, persist
-  store/session changes, toggle the gilded root class/render option, route
-  Pause/Settings/Ledger/result overlays without mutating active board state,
-  and clean up listeners/timers on destroy. Board input captures the
+  valid active attempt, create a fresh store/controller/fx player per level
+  start/retry/replay/next or restore one from the saved attempt on Continue,
+  persist store/session changes, unlock audio on the first gesture and switch
+  menu/gameplay music, emit SFX/haptics from committed events, auto-enable and
+  persist Reduced Motion from `prefers-reduced-motion`, toggle the gilded root
+  class/render option, route Pause/Settings/Ledger/tutorial/result overlays
+  with focus restore without mutating active board state, cancel stale fx on
+  new actions/Undo/Rewind/overlay/destroy, and clean up listeners/timers on
+  destroy. Board input captures the
   active pointer (with window capture listeners as fallback) for the optional
   Gale drag and cancels on pointer cancel/lost capture, while `touch-action:
   none` keeps touch drags from triggering browser panning. **`src/main.ts`** merely
@@ -357,10 +449,12 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
   rules/content/iso/view-model/controller tests. `package-lock.json` is
   committed.
   `vite.config.ts` includes the build-start level-validation plugin so invalid
-  canonical content fails `npm run build`. npm scripts are `dev`, `preview`,
-  `test`, `lint`, `typecheck`, and `build` (`tsc --noEmit && vite build`). There
-  is intentionally no `e2e` script yet, so `scripts/factory/e2e.sh` skips
-  cleanly.
+  canonical content fails `npm run build` and sets `assetsInlineLimit: 0` so
+  audio emits as local files. npm scripts are `dev`, `preview`, `test`, `lint`,
+  `typecheck`, `build` (`tsc --noEmit && vite build`), and `check:assets`
+  (`node scripts/check-assets.mjs`, auditing emitted audio <= 800 KB and
+  art+audio <= 1.25 MB). There is intentionally no `e2e` script yet, so
+  `scripts/factory/e2e.sh` skips cleanly.
 - **Static delivery / GitHub Pages:** the game is published to GitHub Pages as
   a PWA at **https://mode777.github.io/wizbreach/** (project site, base path
   `/wizbreach/`). `persist.ts` stores best stars/unlocks/settings and the
@@ -405,9 +499,10 @@ data URI to avoid a stray `/favicon.ico` request. `tests/base-path.test.ts` and
   Select; Level Select Continue resumes exact state/stacks/charges/rewinds-used.
   At 15/15 the cosmetic Gilded Ward palette applies through the
   `.app-column.is-gilded` CSS trim and the renderer gilded Core option with no
-  rules or gameplay-state effect and no separate toggle. Audio/VFX, haptics,
-  and reduced-motion runtime effects (currently a setting plus CSS hook) remain
-  deferred to Stage 7; PWA/E2E remain deferred to Stage 8.
+  rules or gameplay-state effect and no separate toggle. Stage 7 audio, fx,
+  haptics, Reduced Motion, accessibility, and asset-budget contracts are
+  implemented as described above; Stage 8 PWA/offline, final load/TTI,
+  Playwright E2E, and deployment verification remain deferred.
 
 ## Boundaries and extension contracts
 

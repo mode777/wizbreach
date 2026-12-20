@@ -6,6 +6,7 @@ import {
   type LedgerTabId,
 } from '../content/reference';
 import type { EnemyKind, Spell } from '../rules/types';
+import { createFocusTrap } from '../a11y/focus';
 import { applyMinTarget, makeButton, makeElement } from './dom';
 
 /**
@@ -16,6 +17,7 @@ import { applyMinTarget, makeButton, makeElement } from './dom';
 
 export interface LedgerOptions {
   readonly onClose: () => void;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export interface LedgerView {
@@ -104,6 +106,42 @@ export function mountLedgerOverlay(
       button.classList.toggle('is-active', selected);
     }
   };
+
+  const focusTab = (id: LedgerTabId): void => {
+    setTab(id);
+    tabButtons.get(id)?.focus();
+  };
+
+  tabs.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || target.getAttribute('role') !== 'tab') {
+      return;
+    }
+    const ids = LEDGER_TABS.map((tab) => tab.id);
+    const index = ids.indexOf(activeTab);
+    if (index < 0) {
+      return;
+    }
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = (index + 1) % ids.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = (index - 1 + ids.length) % ids.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = ids.length - 1;
+    }
+    if (nextIndex === null) {
+      return;
+    }
+    const nextId = ids[nextIndex];
+    if (!nextId) {
+      return;
+    }
+    event.preventDefault();
+    focusTab(nextId);
+  });
 
   const renderEntry = (entry: LedgerEntry, tabId: LedgerTabId): HTMLElement => {
     const item = makeElement(doc, 'article', 'ledger-card-item');
@@ -205,6 +243,12 @@ export function mountLedgerOverlay(
   root.append(card);
   container.append(root);
   render();
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: options.onClose,
+    returnFocusTo: options.returnFocusTo ?? null,
+  });
+  trap.activate();
 
   return {
     root,
@@ -212,6 +256,7 @@ export function mountLedgerOverlay(
     setTab,
     setSearch,
     destroy: () => {
+      trap.destroy();
       root.remove();
     },
   };

@@ -30,8 +30,15 @@ via Level Select Continue, and the cosmetic Gilded Ward palette at 15/15.
 Active-attempt semantics: persisted after state-changing actions and settings
 changes; pause-retry writes a fresh initial attempt; cleared on victory,
 defeat-retry, and level change; preserved on Pause → Level Select;
-corrupt/version-mismatched data silently falls back to defaults. Stage 7
-audio/motion/accessibility polish and Stage 8 PWA/E2E remain deferred.
+corrupt/version-mismatched data silently falls back to defaults. **Stage 7
+polish is implemented**: GDD §6.3 motion timelines with non-gating Canvas2D
+playback and Reduced Motion crossfades, local Web Audio music/SFX with
+unlock-on-first-gesture, independent mute, pre-decode and silent fallback,
+optional haptics, color-independent visual cues/numeric labels, focus-trapped
+dialogs/roving Ledger tabs/live regions, responsive/reflow guards for the five
+target viewports and 200% text, and 800 KB audio / 1.25 MB art+audio budgets
+checked by `npm run check:assets`. Stage 8 PWA/offline caching, final load/TTI
+verification, Playwright E2E, and deployment verification remain deferred.
 
 **v1 scope:** 5 handcrafted levels, 3 wizards, 4 spells, 3 enemy types,
 15 stars, Undo/Rewind, portrait browser UX, static PWA with no backend.
@@ -78,11 +85,26 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
     picking, CSS/DPR mapping), `viewModel.ts` (pure rules-derived selectors for
     all four spells, Swap/Ward target lists, Gale trial trajectory, preview
     intents/End Turn labels, Undo/Rewind availability/charge/disabled-reason
-    labels, live stars, Labels flag/enemy ID data, share/stats with rewinds
-    used), `board.ts`/`units.ts`/`theme.ts` (plain Canvas2D board, units, HP
-    pips, highlights, trajectory markers, Labels-gated enemy ID tags, intent
-    badges, gilded Core palette render option; DPR capped at 2; no PixiJS
-    dependency).
+    labels, live stars, Labels/reveal enemy ID data, share/stats with rewinds
+    used), `motion.ts` (pure GDD §6.3 event vocabulary/timings and Reduced
+    Motion crossfade transformation), `fx.ts` (injectable clock/rAF Canvas2D
+    animation playback with cancel/finish cleanup and no state mutation),
+    `board.ts`/`units.ts`/`theme.ts` (plain Canvas2D diorama board/units,
+    raised Wall/open Rift spiral/mint Ward brick silhouettes, non-color intent
+    icons + kind/numeric text, numeric HP/Core labels, shape+color targeting
+    cues, Labels-gated/temporary enemy ID tags, gilded Core palette option;
+    DPR capped at 2; no PixiJS dependency).
+  - `src/audio/` — `manifest.ts` (local `?url` manifest for two music tracks
+    and required SFX cues), `audio.ts` (single Web Audio manager unlocked on
+    first gesture: pre-decode, menu/gameplay switching, independent
+    music/SFX gains/mutes, blur/hidden suspension, silent fallback on
+    missing/throwing/rejected APIs), `budget.ts` (pure 800 KB audio /
+    1.25 MB art+audio evaluator), and local `.wav` assets under `assets/`.
+  - `src/a11y/` — `preferences.ts` (injectable `matchMedia` Reduced Motion
+    auto-enable adapter and best-effort battery-saver monitor failing closed),
+    `haptics.ts` (10 ms select/cast taps, 25 ms double Core pulse, suppression
+    under Reduced Motion/battery-saver/off/unsupported while retaining stored
+    toggle), and `focus.ts` (dialog focus entry/Tab trap/Escape/restore).
   - `src/ui/` — `dom.ts` shared DOM/target helpers; `controller.ts` tap/input
     state machine (selection, all spells, Swap/Ward targeting, Gale optional
     drag with direction inference/center cancel, store-delegated Undo/Rewind
@@ -108,12 +130,18 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
     `tests/render/`, `tests/ui/`, and `tests/game/` (iso/picking, view model,
     controller, full HUD, Level Select, overlays/ledger, tutorial, result cards,
     preview parity, Level Select → L1 playthrough, app persistence/reload/active
-    attempt/Gilded Ward, L1–L5 campaign, and view-state/CSS contract).
+    attempt/Gilded Ward, L1–L5 campaign, view-state/CSS contract, Stage 7
+    motion/animation/audio/a11y/accessibility/responsive/budget suites under
+    `tests/render/`, `tests/game/`, `tests/audio/`, `tests/a11y/`, and
+    `tests/ui/`).
   - `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`,
     `vitest.config.ts`, `eslint.config.js` — tooling and build config.
-  - Deferred: Stage 7 audio/VFX/haptics/reduced-motion runtime effects and
-    accessibility polish, and Stage 8 PWA service worker plus Playwright E2E
-    checks.
+  - `scripts/check-assets.mjs` — audits emitted `dist/` audio (≤ 800 KB) and
+    art+audio (≤ 1.25 MB), falling back to source audio before a build; wired
+    as `npm run check:assets`.
+  - Deferred (Stage 8): PWA manifest/service worker and offline caching, final
+    cold-load/TTI performance verification, Playwright E2E checks, and
+    deployment verification.
 - **Browser commands (Node 24, matching Pages):**
   - `npm ci` — install dependencies from the lockfile.
   - `npm run dev` / `npm run preview` — local dev server / preview built app.
@@ -122,24 +150,28 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   - `npm run typecheck` — `tsc --noEmit`.
   - `npm run build` — typecheck + Vite production build to `dist/`
     (`tsc --noEmit && vite build`); the Vite build-start hook validates the
-    canonical level set and fails on invalid content.
+    canonical level set and fails on invalid content, and `assetsInlineLimit:
+    0` emits local audio files.
   - `VITE_BASE_PATH=/wizbreach/ npm run build` — project-site base build with
     `/wizbreach/` asset prefixes. Without `VITE_BASE_PATH` (or with
-    empty/whitespace), Vite `base` resolves to `./` relative URLs. There is no
+    empty/whitespace), Vite `base` resolves to `./` relative URLs. Both modes
+    resolve audio locally (`/wizbreach/assets/...` or `new URL(..., import.meta.url)`).
+  - `npm run check:assets` — audit emitted audio/art assets against the 800 KB
+    audio / 1.25 MB combined budgets (run after `npm run build`). There is no
     `e2e` script yet.
 - **Reference engine:** Python 3.10+ standard library only under `tools/`
   (`sim.py`, `levels.py`, `levels_data.py`, `verify.py`, `solver.py`).
   Reference check: `python3 tools/verify.py` from the repository root.
 - **Browser game architecture:** TypeScript (strict) + Vite. The implemented
-  Stage 5–6 app uses a **plain Canvas2D** renderer with zero new runtime
+  Stage 5–7 app uses a **plain Canvas2D** renderer with zero new runtime
   dependencies, tap-only input plus optional Gale drag, working
   Undo/Rewind/Retry history/charges, `wizbreach.v1` `localStorage`
   progression/settings/active-attempt persistence through `src/state/persist.ts`,
-  cosmetic Gilded Ward palette CSS + Core render option, and full DOM
-  overlays/result cards. Stage 7 audio/VFX/haptics/reduced-motion runtime
-  effects and accessibility polish, a hand-written PWA service worker (Stage
-  8), and PixiJS polish are deferred to later stages. No backend. Published as
-  a static **GitHub Pages** project site at
+  cosmetic Gilded Ward palette CSS + Core render option, full DOM
+  overlays/result cards, and Stage 7 audio/motion/haptics/a11y polish. A
+  hand-written PWA service worker and offline caching (Stage 8), Playwright E2E,
+  final load/TTI verification, and PixiJS polish remain deferred. No backend.
+  Published as a static **GitHub Pages** project site at
   **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`).
   Renderer, PWA registration timeline, base-path strategy, and module
   dependency boundaries are recorded in `docs/architecture.md`; module details

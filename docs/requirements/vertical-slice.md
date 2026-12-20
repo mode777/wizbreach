@@ -17,8 +17,15 @@ writes a fresh initial attempt; it is cleared on victory, defeat-retry, and
 level change; it is preserved on Pause → Level Select; corrupt or
 version-mismatched data silently falls back to defaults. The Python reference
 engine under `tools/` remains the executable spec for rules and walkthroughs.
-Stage 7 audio/motion/accessibility polish and Stage 8 PWA/E2E automation remain
-deferred.
+**Stage 7 polish** is implemented: local Web Audio music/SFX with
+unlock-on-first-gesture, independent mute, pre-decode and silent fallback;
+GDD §6.3 motion timelines with Reduced Motion crossfades; optional haptics;
+color-independent canvas cues and numeric labels; focus-trapped dialogs,
+roving-tab Ledger keyboard navigation and polite/assertive live regions;
+responsive/reflow guards for all five target viewports and 200% text; and the
+800 KB audio / 1.25 MB art+audio asset budgets with `npm run check:assets`.
+Stage 8 PWA/offline caching, final load/TTI verification, Playwright E2E
+automation, and deployment verification remain deferred.
 
 The full design is in [`../gdd.md`](../gdd.md). This file tracks the living
 requirements for the v1 vertical slice; update it when scope changes.
@@ -90,9 +97,70 @@ requirements for the v1 vertical slice; update it when scope changes.
   stacks, charges, and rewinds-used; Pause → Level Select preserves the attempt;
   starting another level clears/replaces it. Gilded Ward applies the cosmetic
   gold Core/UI-trim palette at 15/15 with no rules effect or separate toggle.
-  Stage 7 audio/haptics/reduced-motion/accessibility polish and the Stage 8 PWA
-  service worker and E2E checks remain deferred. Rules, content, level, and
-  scoring requirements (R1–R8) are unchanged.
+  Stage 7 audio/haptics/reduced-motion/accessibility polish, local asset
+  budgets, focus/live-region infrastructure, and responsive/reflow guards are
+  implemented (see the Stage 7 polish contract below). The Stage 8 PWA service
+  worker, final load/TTI verification, Playwright E2E, and deployment
+  verification remain deferred. Rules, content, level, and scoring
+  requirements (R1–R8) are unchanged.
+
+## Stage 7 polish contract
+
+- **Motion and Reduced Motion (GDD §6.3):** Every core feedback event maps to
+  the GDD §6.3 vocabulary and timing: select 80 ms; Move 140 ms/tile; Bolt
+  200 ms; Gale 160 ms cast + 110 ms/tile + 220 ms impact; Rift fall 320 ms;
+  Swap 240 ms; Ward raise 180 ms and break 160 ms; enemy move/attack
+  140/260 ms; victory/defeat result 600 ms; turn transition 150 ms. No step
+  exceeds 600 ms. Reduced Motion substitutes opacity crossfades, removes
+  slides, lifts, shake, and nudge, and disables haptics. Rules resolution and
+  input are never gated by animation; tapping during the enemy phase completes
+  or skips the remaining timeline without dispatching or changing state, and
+  new actions/Undo/Rewind/overlay/destroy cancel stale animation.
+- **Haptics:** Optional best-effort vibration emits 10 ms taps for selection
+  and valid casts and a 25 ms double pulse for Core damage. Haptics are
+  suppressed while Reduced Motion or best-effort battery-saver (unsupported
+  battery APIs are treated as unavailable, not battery-saving) is active, while
+  the stored Haptics toggle value is retained. Unsupported vibration APIs are
+  silent no-ops.
+- **Audio:** A single Web Audio manager unlocks on the first user gesture,
+  pre-decodes the local manifest, starts/switches menu and gameplay music,
+  plays the specified SFX cues, and mutes Music and SFX independently via
+  separate gains. Missing AudioContext, failed resume/decode/fetch, or
+  unsupported browsers leave gameplay fully playable and silent without
+  console errors. All asset URLs come from Vite's local pipeline; there are no
+  external/API/analytics/font requests, and audio suspends on blur/hidden.
+- **Visual cues:** Terrain, wizards, enemies, HP/Core values, intents,
+  targeting shapes, and Rift/Ward/Wall states remain distinguishable without
+  color through silhouettes, shapes, patterns, and text. Numeric labels
+  accompany HP/Core/stars/turn/End Turn/damage/intent values. Enemy IDs remain
+  optional via the persistent Labels toggle and a non-persistent reveal.
+- **Accessibility:** All controls have accessible names/states and at least
+  44×44 CSS px targets (Gale arrows 48×48). Pause, Settings, Ledger, tutorial
+  enemy cards, and result cards expose dialog semantics, move focus in, trap
+  Tab/Shift+Tab, close on Escape, and restore focus to the invoking control
+  (including nested Pause → Settings/Ledger). Ledger tabs support
+  arrow/Home/End roving-tab navigation. Turn, preview, action, and result
+  changes are announced via polite/assertive live regions, and the board
+  exposes an accessible summary. Opening/closing overlays never dispatches a
+  game action or mutates game state.
+- **Responsive and reflow:** At 360×640, 390×844, 412×915, 768×1024, and
+  1280×800 there is no overlapping HUD or horizontal scroll, with centered
+  capped columns, wrapping bars/cards, scrollable overlays, safe areas, the
+  portrait layout, and the bottom action bar retained. At 200% text, content
+  reflows and wraps without clipping fixed-height/nowrap containers.
+  `prefers-reduced-motion` auto-enables and persists Reduced Motion on load
+  and on media-query changes.
+- **Asset budgets (Stage 7 portion of GDD §9.2/§10.6):** Emitted local audio is
+  at most 800 KB and emitted art + audio is at most 1.25 MB, enforced by the
+  pure budget evaluator tests and `scripts/check-assets.mjs`
+  (`npm run check:assets`). Existing rules/content/walkthrough behavior and
+  save schema are unchanged.
+- **Manual layout audit record:** The 360×640, 390×844, 412×915, 768×1024, and
+  1280×800 builds were manually audited for no HUD overlap, no horizontal
+  scroll, and 200% text reflow with no clipping; automated CSS/DOM guards live
+  in `tests/game/responsive.test.ts` and `tests/ui/accessibility.test.ts`.
+  Reduced-motion, audio-fallback, color-independent-cue, and focus/screen-reader
+  audits were also exercised through the Stage 7 test suites.
 
 ## Acceptance criteria (v1)
 
@@ -121,10 +189,10 @@ requirements for the v1 vertical slice; update it when scope changes.
 Multiplayer, 3D/free camera, procedural campaign, upgrade drafting, daily-seed
 mode, accounts/cloud saves, ads/IAP, localization beyond English, extra levels,
 voice, cutscenes, level editor. See `../gdd.md` §11.5 for post-launch backlog.
-Stage 7 audio/VFX/haptics/reduced-motion/accessibility polish and Stage 8 PWA
-service-worker offline caching plus Playwright E2E automation are deferred
-beyond Stage 6; the in-memory reduced-motion CSS hook and audio/haptics setting
-toggles remain stubs until Stage 7.
+Stage 8 PWA service-worker offline caching, final load/TTI verification,
+Playwright E2E automation, and deployment verification are deferred beyond
+Stage 7; Stage 7's audio/haptics/motion/accessibility polish and asset budgets
+are implemented.
 
 ## Current state
 
@@ -198,7 +266,20 @@ toggles remain stubs until Stage 7.
   Pause → Level Select); Gilded Ward gold Core/UI-trim palette (renderer option
   + `.app-column.is-gilded` CSS at 15/15, cosmetic only, persisted); tests
   under `tests/state/` and `tests/game/`.
-- Not started / deferred: Stage 7 audio/VFX/reduced-motion runtime effects
-  (settings toggles in memory and reduced-motion CSS class hook present) and
-  accessibility polish; haptics runtime; Stage 8 PWA service worker and
-  Playwright E2E checks.
+- Done: Stage 7 polish — pure GDD §6.3 motion timeline mapping in
+  `src/render/motion.ts` and non-gating Canvas2D playback in `src/render/fx.ts`;
+  local audio manifest/assets and single Web Audio manager in `src/audio/`
+  (first-gesture unlock, pre-decode, menu/gameplay music, required SFX,
+  independent gains/mutes, blur/hidden suspension, silent fallback); injectable
+  Reduced Motion/battery-saver preferences and haptics in `src/a11y/`;
+  tactile/visual cue upgrades (distinct silhouettes, terrain treatments,
+  non-color intent shapes/kind text, numeric HP/Core/damage labels, shape+color
+  targeting, Labels-gated/temporary enemy IDs); dialog focus traps/restore/
+  Escape, Ledger roving tabs, live regions, accessible board summaries;
+  responsive/reflow CSS and Reduced Motion crossfade CSS; 800 KB audio /
+  1.25 MB art+audio budget evaluator and `scripts/check-assets.mjs`
+  (`npm run check:assets`); tests T1–T9 under `tests/render/`, `tests/game/`,
+  `tests/audio/`, `tests/a11y/`, and `tests/ui/`.
+- Not started / deferred Stage 8: PWA manifest/service worker and offline
+  caching, final cold-load/TTI performance verification, Playwright E2E
+  automation, and deployment verification.
