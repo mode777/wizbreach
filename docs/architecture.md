@@ -206,8 +206,10 @@ src/
   the only storage activity is expected `wizbreach.v1` `localStorage` reads/
   writes through `persist.ts` (no unrelated keys, saved value `< 50 KB`).
   Corrupt/version-mismatched saves and invalid attempts fall back silently to
-  defaults. Audio/VFX/haptics/reduced-motion runtime effects (Stage 7) and PWA/
-  E2E (Stage 8) remain deferred.
+  defaults. Stage 7 audio/motion/haptics/reduced-motion, accessibility, and
+  asset-budget contracts are implemented; Stage 8 PWA/offline caching, final
+  load/TTI verification, Playwright E2E, and deployment verification remain
+  deferred.
 - **Stage 7 tests:** `tests/render/motion.test.ts` (T1 GDD timings/Reduced
   Motion), `tests/game/animation.test.ts` (T2 injectable playback/non-gating
   app wiring), `tests/audio/audio.test.ts` (T3 Web Audio unlock/decode/mute/
@@ -415,8 +417,9 @@ and `tests/audio/asset-budget.test.ts` cover both modes.
   on `content/levels` for canonical metadata). `render/` reads state and never mutates it
   (`iso.ts` and `viewModel.ts` are pure; `board.ts`/`units.ts` draw Canvas2D);
   `ui/` dispatches actions and never re-implements rules, and `ui/app.ts` is the
-  only UI module that calls `persist.ts`; `audio/` (deferred) is a service
-  invoked by `ui/` or `main.ts` and has no DOM/rules ownership. Neither
+  only UI module that calls `persist.ts`; `audio/` is a service invoked by
+  `ui/app.ts` with no rules/storage ownership (only local asset fetches after
+  the first gesture unlocks it). Neither
   `render/` nor `ui/` directly imports `localStorage`/storage/network APIs.
 - **`src/ui/app.ts`** is the view-state machine/composition root: load the
   save before creating session/Level Select, seed progression/settings and any
