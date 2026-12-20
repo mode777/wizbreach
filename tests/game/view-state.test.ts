@@ -144,6 +144,7 @@ function playLevelThroughUI(
 
 beforeEach(() => {
   fake = installFakeCanvas();
+  window.localStorage.clear();
   consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -162,6 +163,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 describe('360×640 view-state navigation and structure (T12)', () => {
@@ -352,9 +354,10 @@ describe('360×640 view-state navigation and structure (T12)', () => {
     expect(active.getView()).toBe('defeat');
     const defeat = query<'section'>(root, '.defeat-overlay');
     expect(defeat.querySelector('.defeat-core')?.textContent).toBe('Core 0/3');
-    expect(defeat.querySelector('.rewind-btn')?.hasAttribute('disabled')).toBe(
-      true,
-    );
+    const defeatRewind = defeat.querySelector<HTMLButtonElement>('.rewind-btn');
+    expect(defeatRewind).not.toBeNull();
+    expect(defeatRewind?.disabled).toBe(false);
+    expect(defeatRewind?.textContent).toBe('Rewind (2)');
     expect(defeat.querySelector('.retry-btn')).not.toBeNull();
     expect(defeat.querySelector('.level-select-btn')).not.toBeNull();
     assertTargets(root);

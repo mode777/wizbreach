@@ -30,6 +30,7 @@ let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  window.localStorage.clear();
   setShare(undefined);
   setClipboard(undefined);
 });
@@ -38,6 +39,7 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'share');
   Reflect.deleteProperty(navigator, 'clipboard');
   document.body.replaceChildren();
+  window.localStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -265,7 +267,7 @@ describe('result cards and sharing (T9)', () => {
     view.destroy();
   });
 
-  it('renders the Defeat card with Core 0/max, turn/Par, disabled Rewind (2), Retry, and Level Select', () => {
+  it('renders the Defeat card with Core 0/max, turn/Par, enabled Rewind (N), Retry, and Level Select', () => {
     const container = document.createElement('div');
     document.body.append(container);
     const onRetry = vi.fn();
@@ -281,6 +283,7 @@ describe('result cards and sharing (T9)', () => {
         par: 2,
         coreHp: 0,
         coreMax: 3,
+        rewindCharges: 2,
       },
       { onRetry, onLevelSelect, onRewind },
     );
@@ -292,16 +295,63 @@ describe('result cards and sharing (T9)', () => {
     );
     const rewind = container.querySelector<HTMLButtonElement>('.rewind-btn');
     expect(rewind?.textContent).toBe('Rewind (2)');
-    expect(rewind?.disabled).toBe(true);
-    expect(rewind?.getAttribute('aria-disabled')).toBe('true');
+    expect(rewind?.disabled).toBe(false);
+    expect(rewind?.getAttribute('aria-disabled')).toBe('false');
+    expect(rewind?.getAttribute('aria-label')).toContain('Rewind (2)');
     rewind?.click();
-    expect(onRewind).not.toHaveBeenCalled();
+    expect(onRewind).toHaveBeenCalledTimes(1);
     container.querySelector<HTMLButtonElement>('.retry-btn')?.click();
     container.querySelector<HTMLButtonElement>('.level-select-btn')?.click();
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(onLevelSelect).toHaveBeenCalledTimes(1);
     buttonsAtLeast44(container);
     view.destroy();
+  });
+
+  it('omits Defeat Rewind when no charges remain and shares the attempt rewind count', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const view = mountDefeatCard(
+      container,
+      {
+        levelId: 'L1',
+        levelName: 'First Spark',
+        stars: 0,
+        turns: 2,
+        par: 2,
+        coreHp: 0,
+        coreMax: 3,
+        rewindCharges: 0,
+      },
+      { onRetry: vi.fn(), onLevelSelect: vi.fn(), onRewind: vi.fn() },
+    );
+    expect(container.querySelector('.rewind-btn')).toBeNull();
+    expect(container.querySelector('.retry-btn')).not.toBeNull();
+    expect(container.querySelector('.level-select-btn')).not.toBeNull();
+    view.destroy();
+
+    const victoryView = mountVictoryCard(
+      container,
+      {
+        levelId: 'L2',
+        levelName: 'Trading Places',
+        stars: 2,
+        turns: 4,
+        par: 2,
+        coreHp: 2,
+        coreMax: 3,
+        rewinds: 1,
+      },
+      {
+        onReplay: vi.fn(),
+        onNext: vi.fn(),
+        onLevelSelect: vi.fn(),
+      },
+    );
+    expect(container.querySelector('.share-string')?.textContent).toBe(
+      'WIZBREACH L2 ★★ 4 turns · Core 2/3 · 1 rewinds',
+    );
+    victoryView.destroy();
   });
 
   it('renders Ward Secured total stars, elapsed time, and Gilded Ward locked/unlocked states', () => {

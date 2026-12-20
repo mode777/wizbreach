@@ -3,26 +3,40 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LEVELS } from '../../src/content/levels';
 import { levelHint } from '../../src/content/reference';
 import { createSession } from '../../src/state/session';
-import { mountLevelSelect } from '../../src/ui/levelSelect';
+import { mountLevelSelect, type ActiveAttemptSummary } from '../../src/ui/levelSelect';
 
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
 
-function setup(session = createSession()) {
+function setup(
+  session = createSession(),
+  activeAttempt: ActiveAttemptSummary | null = null,
+) {
   const container = document.createElement('div');
   document.body.append(container);
   const onStartLevel = vi.fn();
+  const onContinue = vi.fn();
   const onOpenLedger = vi.fn();
   const onOpenSettings = vi.fn();
   const view = mountLevelSelect(container, {
     session,
+    activeAttempt,
     onStartLevel,
+    onContinue,
     onOpenLedger,
     onOpenSettings,
   });
-  return { container, session, view, onStartLevel, onOpenLedger, onOpenSettings };
+  return {
+    container,
+    session,
+    view,
+    onStartLevel,
+    onContinue,
+    onOpenLedger,
+    onOpenSettings,
+  };
 }
 
 describe('Level Select view (T2)', () => {
@@ -145,6 +159,51 @@ describe('Level Select view (T2)', () => {
     );
     locked?.click();
     expect(onStartLevel).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders a Continue affordance only for a valid active attempt', () => {
+    const hidden = setup();
+    const hiddenButton = hidden.container.querySelector<HTMLButtonElement>(
+      '.ls-continue-btn',
+    );
+    expect(hiddenButton?.hidden).toBe(true);
+    expect(hiddenButton?.disabled).toBe(true);
+    hiddenButton?.click();
+    expect(hidden.onContinue).not.toHaveBeenCalled();
+
+    document.body.replaceChildren();
+    const visible = setup(createSession(), {
+      levelId: 'L3',
+      levelName: 'Hold the Gate',
+      turn: 2,
+    });
+    const button = visible.container.querySelector<HTMLButtonElement>(
+      '.ls-continue-btn',
+    );
+    expect(button?.hidden).toBe(false);
+    expect(button?.disabled).toBe(false);
+    expect(button?.dataset.level).toBe('L3');
+    expect(button?.dataset.turn).toBe('2');
+    expect(button?.textContent).toContain('L3');
+    expect(button?.textContent).toContain('Turn 2');
+    expect(button?.getAttribute('aria-label')).toContain('Hold the Gate');
+    expect(button?.getAttribute('aria-label')).toContain('Turn 2');
+    expect(
+      Number.parseFloat(button?.style.minWidth ?? '0'),
+    ).toBeGreaterThanOrEqual(44);
+    button?.click();
+    expect(visible.onContinue).toHaveBeenCalledWith('L3');
+
+    document.body.replaceChildren();
+    const invalid = setup(createSession(), {
+      levelId: 'L9',
+      turn: 1,
+    });
+    const invalidButton = invalid.container.querySelector<HTMLButtonElement>(
+      '.ls-continue-btn',
+    );
+    expect(invalidButton?.hidden).toBe(true);
+    expect(invalidButton?.disabled).toBe(true);
   });
 
   it('unlocks the next node and displays best star slots after a win', () => {

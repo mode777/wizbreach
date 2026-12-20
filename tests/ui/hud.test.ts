@@ -519,6 +519,70 @@ describe('HUD Stage 5 full layer (T5)', () => {
     assertMinimumTargets(container);
   });
 
+  it('renders enabled Undo/Rewind from view-model availability and dispatches handlers', () => {
+    const handlers: HudHandlers = {
+      onSelectWizard: vi.fn(),
+      onSelectSpell: vi.fn(),
+      onEndTurn: vi.fn(),
+      onChooseDirection: vi.fn(),
+      onUndo: vi.fn(),
+      onRewind: vi.fn(),
+    };
+    const { container, hud } = setupWithHandlers(handlers);
+    const active = buildViewModel(levelToGameState(L1), L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      undoAvailable: true,
+      undoDepth: 2,
+      rewindAvailable: true,
+      rewindCharges: 1,
+      rewindsUsed: 1,
+    });
+    hud.render(active, layout);
+    const undo = container.querySelector<HTMLButtonElement>('.undo-btn');
+    const rewind = container.querySelector<HTMLButtonElement>('.rewind-btn');
+    expect(undo?.disabled).toBe(false);
+    expect(undo?.getAttribute('aria-disabled')).toBe('false');
+    expect(undo?.classList.contains('is-disabled')).toBe(false);
+    expect(undo?.getAttribute('aria-label')).toBe('Undo last action');
+    expect(rewind?.disabled).toBe(false);
+    expect(rewind?.getAttribute('aria-disabled')).toBe('false');
+    expect(rewind?.classList.contains('is-disabled')).toBe(false);
+    expect(rewind?.textContent).toBe('Rewind 1');
+    expect(rewind?.getAttribute('aria-label')).toContain('Rewind 1');
+    expect(rewind?.getAttribute('aria-label')).toContain('restore the previous turn');
+    undo?.click();
+    rewind?.click();
+    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
+    expect(handlers.onRewind).toHaveBeenCalledTimes(1);
+    assertMinimumTargets(container);
+
+    const spent = buildViewModel(levelToGameState(L1), L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      undoAvailable: false,
+      rewindAvailable: false,
+      rewindCharges: 0,
+      rewindsUsed: 2,
+    });
+    hud.render(spent, layout);
+    const undoOff = container.querySelector<HTMLButtonElement>('.undo-btn');
+    const rewindOff = container.querySelector<HTMLButtonElement>('.rewind-btn');
+    expect(undoOff?.disabled).toBe(true);
+    expect(undoOff?.getAttribute('aria-label')).toContain(
+      'No actions to undo this turn.',
+    );
+    expect(rewindOff?.disabled).toBe(true);
+    expect(rewindOff?.textContent).toBe('Rewind 0');
+    expect(rewindOff?.getAttribute('aria-label')).toContain(
+      'No Rewind charges remaining.',
+    );
+    undoOff?.click();
+    rewindOff?.click();
+    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
+    expect(handlers.onRewind).toHaveBeenCalledTimes(1);
+  });
+
   it('renders only the current squad strip', () => {
     const l1 = setupWithHandlers(makeHandlers());
     l1.hud.render(viewForLevel('L1', 'Gust'), layout);

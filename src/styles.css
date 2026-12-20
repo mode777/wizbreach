@@ -470,6 +470,22 @@ input {
   overflow-x: hidden;
 }
 
+/* 15/15 Gilded Ward cosmetic palette (gold-tinted Core + UI trim). */
+.app-column.is-gilded {
+  --gold: #ffd24a;
+  --teal: #f5c451;
+  --teal-dark: #b8860b;
+  --outline: #8a6a1f;
+  background: linear-gradient(180deg, rgba(255, 210, 74, 0.1), transparent 42%);
+}
+
+.app-column.is-gilded .hud-status-row,
+.app-column.is-gilded .ls-reward.is-unlocked,
+.app-column.is-gilded .ward-reward.is-unlocked {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px rgba(255, 210, 74, 0.35);
+}
+
 .view-host {
   width: 100%;
   min-height: 100dvh;
@@ -752,6 +768,22 @@ input {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.ls-continue-btn {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: var(--surface-3);
+  color: var(--gold);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ls-continue-btn[hidden] {
+  display: none;
 }
 
 .ls-node {

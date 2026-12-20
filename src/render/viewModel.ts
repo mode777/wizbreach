@@ -53,6 +53,11 @@ export interface ViewSelection {
   readonly targeting: TargetingMode | null;
   readonly galePreviewDirection?: Direction | null;
   readonly labels?: boolean;
+  readonly undoAvailable?: boolean;
+  readonly rewindAvailable?: boolean;
+  readonly rewindCharges?: number;
+  readonly rewindsUsed?: number;
+  readonly undoDepth?: number;
 }
 
 export interface BoardEntityView {
@@ -165,6 +170,25 @@ export interface LiveStarsView {
   readonly accessibleLabel: string;
 }
 
+export interface UndoView {
+  readonly available: boolean;
+  readonly disabled: boolean;
+  readonly depth: number;
+  readonly label: string;
+  readonly accessibleLabel: string;
+  readonly reason: string;
+}
+
+export interface RewindView {
+  readonly available: boolean;
+  readonly disabled: boolean;
+  readonly charges: number;
+  readonly rewindsUsed: number;
+  readonly label: string;
+  readonly accessibleLabel: string;
+  readonly reason: string;
+}
+
 export interface VictoryView {
   readonly active: boolean;
   readonly won: boolean;
@@ -216,6 +240,8 @@ export interface GameViewModel {
   readonly labels: boolean;
   readonly intentList: readonly IntentView[];
   readonly endTurn: EndTurnView;
+  readonly undo: UndoView;
+  readonly rewind: RewindView;
   readonly walls: readonly Coord[];
   readonly rifts: readonly Coord[];
   readonly ward: Coord | null;
@@ -887,10 +913,66 @@ function buildTargeting(
   };
 }
 
+function buildUndo(
+  state: GameState,
+  available: boolean,
+  depth: number,
+): UndoView {
+  const terminal = state.won || state.lost;
+  const canUndo = !terminal && available;
+  let reason = '';
+  if (terminal) {
+    reason = 'The level has ended.';
+  } else if (!canUndo) {
+    reason = 'No actions to undo this turn.';
+  }
+  return {
+    available: canUndo,
+    disabled: !canUndo,
+    depth,
+    label: 'Undo',
+    accessibleLabel: canUndo
+      ? 'Undo last action'
+      : `Undo, unavailable: ${reason}`,
+    reason,
+  };
+}
+
+function buildRewind(
+  state: GameState,
+  available: boolean,
+  charges: number,
+  rewindsUsed: number,
+): RewindView {
+  const safeCharges = Math.max(0, Math.trunc(charges));
+  const canRewind =
+    !state.won && available && safeCharges > 0;
+  let reason = '';
+  if (state.won) {
+    reason = 'The level has ended.';
+  } else if (safeCharges === 0) {
+    reason = 'No Rewind charges remaining.';
+  } else if (!canRewind) {
+    reason = 'No completed turn to rewind to.';
+  }
+  return {
+    available: canRewind,
+    disabled: !canRewind,
+    charges: safeCharges,
+    rewindsUsed,
+    label: `Rewind ${safeCharges}`,
+    accessibleLabel: canRewind
+      ? `Rewind ${safeCharges}, restore the previous turn`
+      : `Rewind ${safeCharges}, unavailable: ${reason}`,
+    reason,
+  };
+}
+
 function buildVictory(
   state: GameState,
   level: LevelMeta,
   stars: StarEvaluation,
+  rewindsUsed: number,
 ): VictoryView {
   const active = state.won || state.lost;
   const filled = state.won ? stars.stars : 0;
@@ -914,14 +996,14 @@ function buildVictory(
     coreHp: state.coreHp,
     coreMax: state.coreMax,
     coreSummary,
-    rewinds: 0,
+    rewinds: rewindsUsed,
     shareString: formatShareString({
       levelId: level.id,
       stars: filled,
       turns: state.turn,
       coreHp: state.coreHp,
       coreMax: state.coreMax,
-      rewinds: 0,
+      rewinds: rewindsUsed,
     }),
   };
 }
@@ -984,6 +1066,8 @@ export function buildViewModel(
     spells,
     galePreviewDirection,
   );
+  const rewindCharges = view.rewindCharges ?? 2;
+  const rewindsUsed = view.rewindsUsed ?? 0;
 
   return {
     levelId: level.id,
@@ -1012,6 +1096,17 @@ export function buildViewModel(
     labels,
     intentList: buildIntents(previewResult),
     endTurn: endTurnView(previewResult),
+    undo: buildUndo(
+      state,
+      view.undoAvailable === true,
+      view.undoDepth ?? 0,
+    ),
+    rewind: buildRewind(
+      state,
+      view.rewindAvailable === true,
+      rewindCharges,
+      rewindsUsed,
+    ),
     walls: state.walls,
     rifts: state.rifts,
     ward: state.ward,
@@ -1020,7 +1115,7 @@ export function buildViewModel(
       won: state.won,
       lost: state.lost,
     },
-    victory: buildVictory(state, level, stars),
+    victory: buildVictory(state, level, stars, rewindsUsed),
     statusLabel: statusLabelFor(state, selectedWizard, view.targeting),
   };
 }

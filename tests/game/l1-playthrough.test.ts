@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountGame } from '../../src/main';
+import { SAVE_KEY } from '../../src/state/persist';
 import { tileCenter } from '../../src/render/iso';
 import { evaluateStars } from '../../src/rules/stars';
 import type { Coord } from '../../src/rules/types';
@@ -66,6 +67,7 @@ describe('L1 tap-only playthrough (T5)', () => {
     fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
+    window.localStorage.clear();
     storageSpies = [
       vi.spyOn(Storage.prototype, 'getItem'),
       vi.spyOn(Storage.prototype, 'setItem'),
@@ -90,9 +92,26 @@ describe('L1 tap-only playthrough (T5)', () => {
   afterEach(() => {
     document.body.replaceChildren();
     HTMLCanvasElement.prototype.getContext = originalGetContext;
+    window.localStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
+  function expectOnlySaveStorage(): void {
+    const [getItem, setItem, removeItem, clear, key] = storageSpies;
+    for (const call of getItem?.mock.calls ?? []) {
+      expect(call[0]).toBe(SAVE_KEY);
+    }
+    for (const call of setItem?.mock.calls ?? []) {
+      expect(call[0]).toBe(SAVE_KEY);
+      expect(
+        new TextEncoder().encode(String(call[1])).length,
+      ).toBeLessThan(50 * 1024);
+    }
+    expect(removeItem).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+    expect(key).not.toHaveBeenCalled();
+  }
 
   it('launches Level Select, enters L1, and completes the reference line with immediate 3★ victory', () => {
     const root = document.createElement('div');
@@ -106,9 +125,7 @@ describe('L1 tap-only playthrough (T5)', () => {
     expect(root.textContent).toContain('Twin Lanes');
     expect(root.textContent).toContain('requires 15 / 15 stars');
     expect(fetchSpy).not.toHaveBeenCalled();
-    for (const spy of storageSpies) {
-      expect(spy).not.toHaveBeenCalled();
-    }
+    expectOnlySaveStorage();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 
     const l1Node = root.querySelector<HTMLButtonElement>(
@@ -150,9 +167,7 @@ describe('L1 tap-only playthrough (T5)', () => {
     );
     expect(badgeTexts).toContain('→ C3');
     expect(fetchSpy).not.toHaveBeenCalled();
-    for (const spy of storageSpies) {
-      expect(spy).not.toHaveBeenCalled();
-    }
+    expectOnlySaveStorage();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 
     // Board taps go through the canvas click -> iso picking -> controller path.
@@ -266,9 +281,7 @@ describe('L1 tap-only playthrough (T5)', () => {
       contextCalls(fakeCtx).clearRect?.mock.calls.length ?? 0,
     ).toBeGreaterThan(initialClearCount);
     expect(fetchSpy).not.toHaveBeenCalled();
-    for (const spy of storageSpies) {
-      expect(spy).not.toHaveBeenCalled();
-    }
+    expectOnlySaveStorage();
     expect(consoleErrorSpy).not.toHaveBeenCalled();
 
     handle.destroy();

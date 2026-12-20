@@ -9,12 +9,19 @@ import {
 } from '../render/iso';
 import {
   createGameStore,
+  type AttemptSnapshot,
   type GameStore,
 } from '../state/store';
 import {
   createSession,
   type Session,
 } from '../state/session';
+import {
+  loadSave,
+  saveSave,
+  SAVE_VERSION,
+  type ActiveAttempt,
+} from '../state/persist';
 import type { Coord, Direction, Spell } from '../rules/types';
 import {
   createController,
@@ -37,12 +44,13 @@ import {
 import { mountTutorial, type TutorialView } from './tutorial';
 
 /**
- * Stage 5 browser app view-state machine and composition root.
+ * Browser app view-state machine and composition root.
  *
- * Boots to Level Select (`SCR-LS`), creates a fresh in-memory game store and
- * controller per level start/retry/replay/next, routes Pause/Settings/Ledger/
- * Victory/Defeat/Ward Secured overlays without mutating the active board, and
- * records wins to the session-only progression store. No network or storage.
+ * Loads the `wizbreach.v1` save before creating the session and Level Select,
+ * seeds progression/settings and any valid active attempt, creates a game store
+ * and controller per level start/retry/replay/next/continue, persists attempt
+ * history changes and settings, and routes Pause/Settings/Ledger/Victory/
+ * Defeat/Ward Secured overlays without mutating the active board. No network.
  */
 
 export type AppScreen =
@@ -83,6 +91,7 @@ interface ActiveGame {
   readonly canvas: HTMLCanvasElement;
   layout: IsoLayout;
   unsubscribeController: () => void;
+  unsubscribeStore: () => void;
   destroy: () => void;
 }
 
@@ -140,7 +149,28 @@ export function mountApp(
   options: MountAppOptions = {},
 ): GameHandle {
   const doc = root.ownerDocument;
-  const session = options.session ?? createSession();
+  const loadedSave = loadSave();
+  const session =
+    options.session ??
+    createSession({
+      progress: {
+        unlocked: loadedSave.unlocked,
+        best: loadedSave.best,
+        settings: loadedSave.settings,
+      },
+    });
+  let activeAttempt: ActiveAttempt | null = loadedSave.activeAttempt;
+
+  const persistNow = (): void => {
+    const progression = session.getProgression();
+    saveSave({
+      version: SAVE_VERSION,
+      unlocked: progression.unlocked,
+      best: progression.best,
+      settings: progression.settings,
+      activeAttempt,
+    });
+  };
 
   const appColumn = doc.createElement('div');
   appColumn.className = 'app-column';
@@ -179,6 +209,10 @@ export function mountApp(
     appColumn.classList.toggle(
       'is-reduced-motion',
       session.getSetting('reducedMotion'),
+    );
+    appColumn.classList.toggle(
+      'is-gilded',
+      session.isGildedWardUnlocked(),
     );
   };
 
@@ -223,7 +257,7 @@ export function mountApp(
     return baselineIsoLayout();
   };
 
-  const showLevelSelect = (): void => {
+  const showLevelSelect = (options: { clearAttempt?: boolean } = {}): void => {
     clearOverlayView();
     clearResultView();
     clearWardView();
@@ -234,11 +268,30 @@ export function mountApp(
     screen = 'levelSelect';
     levelId = null;
     resultShown = null;
+    if (options.clearAttempt === true) {
+      activeAttempt = null;
+      persistNow();
+    }
     syncRootState();
+    const attempt = activeAttempt;
+    const attemptLevel = attempt
+      ? LEVELS.find((level) => level.id === attempt.levelId)
+      : undefined;
     levelSelectView = mountLevelSelect(contentHost, {
       session,
+      activeAttempt:
+        attempt && attemptLevel
+          ? {
+              levelId: attempt.levelId,
+              levelName: attemptLevel.name,
+              turn: attempt.state.turn,
+            }
+          : null,
       onStartLevel: (id) => {
         startLevel(id);
+      },
+      onContinue: (id) => {
+        continueLevel(id);
       },
       onOpenLedger: () => {
         openLedgerFrom('levelSelect');
@@ -257,9 +310,12 @@ export function mountApp(
     overlayOpener = null;
     screen = 'victory';
     resultShown = 'victory';
+    activeAttempt = null;
+    persistNow();
     syncRootState();
     const state = active.store.getState();
     const view = active.controller.getViewModel();
+    const rewinds = active.store.getRewindsUsed();
     resultView = mountVictoryCard(
       overlayHost,
       {
@@ -270,7 +326,7 @@ export function mountApp(
         par: active.level.par,
         coreHp: state.coreHp,
         coreMax: state.coreMax,
-        rewinds: 0,
+        rewinds,
       },
       {
         onReplay: () => {
@@ -310,14 +366,29 @@ export function mountApp(
         par: active.level.par,
         coreHp: state.coreHp,
         coreMax: state.coreMax,
-        rewinds: 0,
+        rewinds: active.store.getRewindsUsed(),
+        rewindCharges: active.store.getRewindCharges(),
       },
       {
         onRetry: () => {
-          replay();
+          if (!startLevelInternal(active.level.id, { clearAttempt: true })) {
+            return;
+          }
+        },
+        onRewind: () => {
+          if (!active.controller.rewind()) {
+            return;
+          }
+          clearResultView();
+          overlay = null;
+          overlayOpener = null;
+          screen = 'game';
+          resultShown = null;
+          syncRootState();
+          renderGame();
         },
         onLevelSelect: () => {
-          showLevelSelect();
+          showLevelSelect({ clearAttempt: true });
         },
       },
     );
@@ -335,7 +406,7 @@ export function mountApp(
         turns: state.turn,
         coreHp: state.coreHp,
         coreMax: state.coreMax,
-        rewinds: 0,
+        rewinds: active.store.getRewindsUsed(),
       });
       showVictory(active);
     } else if (state.lost) {
@@ -353,6 +424,7 @@ export function mountApp(
     active.hud.render(view, active.layout);
     renderBoard(active.canvas, active.layout, view, {
       labels: session.getSetting('labels'),
+      gilded: session.isGildedWardUnlocked(),
     });
     if (screen === 'game' && resultShown === null) {
       checkTerminal(active);
@@ -460,7 +532,13 @@ export function mountApp(
     return true;
   };
 
-  const startLevelInternal = (id: string): boolean => {
+  const startLevelInternal = (
+    id: string,
+    startOptions: {
+      readonly attempt?: AttemptSnapshot;
+      readonly clearAttempt?: boolean;
+    } = {},
+  ): boolean => {
     const level = LEVELS.find((item) => item.id === id);
     if (!level) {
       return false;
@@ -477,7 +555,32 @@ export function mountApp(
     resultShown = null;
     syncRootState();
 
-    const store = createGameStore(requireLevel(id));
+    const store = createGameStore(
+      requireLevel(id),
+      startOptions.attempt ? { attempt: startOptions.attempt } : {},
+    );
+    const unsubscribeStore = store.subscribe(() => {
+      const state = store.getState();
+      if (state.won) {
+        activeAttempt = null;
+      } else {
+        activeAttempt = {
+          levelId: id,
+          ...store.exportAttempt(),
+        };
+      }
+      persistNow();
+    });
+    if (startOptions.clearAttempt === true) {
+      activeAttempt = null;
+    } else {
+      activeAttempt = {
+        levelId: id,
+        ...store.exportAttempt(),
+      };
+    }
+    persistNow();
+
     const controller = createController({
       store,
       labels: session.getSetting('labels'),
@@ -525,6 +628,7 @@ export function mountApp(
       canvas,
       layout: baselineIsoLayout(),
       unsubscribeController: () => {},
+      unsubscribeStore,
       destroy: () => {},
     };
 
@@ -718,6 +822,7 @@ export function mountApp(
     active.unsubscribeController = unsubscribeController;
     active.destroy = () => {
       unsubscribeController();
+      unsubscribeStore();
       canvas.removeEventListener('click', handleCanvasClick);
       canvas.removeEventListener('pointerdown', handlePointerDown);
       canvas.removeEventListener('lostpointercapture', handleLostPointerCapture);
@@ -738,6 +843,14 @@ export function mountApp(
       return false;
     }
     return startLevelInternal(id);
+  };
+
+  const continueLevel = (id: string): boolean => {
+    const attempt = activeAttempt;
+    if (!attempt || attempt.levelId !== id) {
+      return false;
+    }
+    return startLevelInternal(id, { attempt });
   };
 
   const retry = (): boolean => {
@@ -794,9 +907,14 @@ export function mountApp(
       'is-reduced-motion',
       session.getSetting('reducedMotion'),
     );
+    appColumn.classList.toggle(
+      'is-gilded',
+      session.isGildedWardUnlocked(),
+    );
     if (game) {
       game.controller.setLabels(session.getSetting('labels'));
     }
+    persistNow();
   });
 
   showLevelSelect();

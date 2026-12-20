@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SPELL_REFERENCE } from '../../src/content/reference';
+import { SAVE_KEY } from '../../src/state/persist';
 import { mountApp, type GameHandle } from '../../src/ui/app';
 import { fillTextValues, installFakeCanvas } from '../helpers/canvas';
 
@@ -36,6 +37,7 @@ function startLevel(root: HTMLElement, levelId = 'L1'): void {
 beforeEach(() => {
   fetchSpy = vi.fn();
   vi.stubGlobal('fetch', fetchSpy);
+  window.localStorage.clear();
   storageSpies = [
     vi.spyOn(Storage.prototype, 'getItem'),
     vi.spyOn(Storage.prototype, 'setItem'),
@@ -53,13 +55,24 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 function expectNoSideEffects(): void {
   expect(fetchSpy).not.toHaveBeenCalled();
-  for (const spy of storageSpies) {
-    expect(spy).not.toHaveBeenCalled();
+  const [getItem, setItem, removeItem, clear, key] = storageSpies;
+  for (const call of getItem?.mock.calls ?? []) {
+    expect(call[0]).toBe(SAVE_KEY);
   }
+  for (const call of setItem?.mock.calls ?? []) {
+    expect(call[0]).toBe(SAVE_KEY);
+    expect(
+      new TextEncoder().encode(String(call[1])).length,
+    ).toBeLessThan(50 * 1024);
+  }
+  expect(removeItem).not.toHaveBeenCalled();
+  expect(clear).not.toHaveBeenCalled();
+  expect(key).not.toHaveBeenCalled();
   expect(consoleErrorSpy).not.toHaveBeenCalled();
 }
 

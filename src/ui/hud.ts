@@ -10,12 +10,12 @@ import type { GameViewModel } from '../render/viewModel';
 import { applyMinTarget, makeElement } from './dom';
 
 /**
- * DOM HUD for the Stage 5 gameplay view (SCR-HUD / SCR-TARGET).
+ * DOM HUD for the gameplay view (SCR-HUD / SCR-TARGET).
  *
  * The HUD is a pure function of the view model: it renders labels, dimmed
  * semantics, the collapsible ordered intent preview, direction controls, and
  * the legacy terminal card; all interaction is forwarded to the controller
- * handlers. Undo and Rewind render disabled/inert until Stage 6 history.
+ * handlers. Undo and Rewind render enabled/disabled with store-derived labels.
  */
 
 export interface HudHandlers {
@@ -485,13 +485,27 @@ export function mountHud(
       }
     }
 
-    // Bottom bar: Undo/Rewind are inert and disabled in Stage 5.
-    undoButton.disabled = true;
-    undoButton.setAttribute('aria-disabled', 'true');
-    undoButton.classList.add('is-disabled');
-    rewindButton.disabled = true;
-    rewindButton.setAttribute('aria-disabled', 'true');
-    rewindButton.classList.add('is-disabled');
+    // Bottom bar: Undo/Rewind derive availability and labels from the store.
+    undoButton.textContent = view.undo.label;
+    undoButton.disabled = view.undo.disabled;
+    undoButton.setAttribute('aria-disabled', String(view.undo.disabled));
+    undoButton.setAttribute('aria-label', view.undo.accessibleLabel);
+    undoButton.classList.toggle('is-disabled', view.undo.disabled);
+    if (view.undo.disabled) {
+      undoButton.setAttribute('title', view.undo.reason);
+    } else {
+      undoButton.removeAttribute('title');
+    }
+    rewindButton.textContent = view.rewind.label;
+    rewindButton.disabled = view.rewind.disabled;
+    rewindButton.setAttribute('aria-disabled', String(view.rewind.disabled));
+    rewindButton.setAttribute('aria-label', view.rewind.accessibleLabel);
+    rewindButton.classList.toggle('is-disabled', view.rewind.disabled);
+    if (view.rewind.disabled) {
+      rewindButton.setAttribute('title', view.rewind.reason);
+    } else {
+      rewindButton.removeAttribute('title');
+    }
 
     // End Turn prediction
     endTurnButton.textContent = view.endTurn.label;

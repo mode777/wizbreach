@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { levelToGameState, requireLevel } from '../../src/content/levels';
 import { renderBoard } from '../../src/render/board';
 import { baselineIsoLayout } from '../../src/render/iso';
+import { BOARD_COLORS, GILDED_CORE_COLORS } from '../../src/render/theme';
 import { buildViewModel } from '../../src/render/viewModel';
 import { makeState } from '../rules/fixtures';
 
@@ -161,6 +162,52 @@ describe('board Stage 5 highlights, trajectory, and labels (T6)', () => {
       .map((op) => op.text);
     expect(riftTexts).toContain('Rift');
     expect(riftView.galeTrajectory?.rift).toBe(true);
+  });
+
+  it('applies the Gilded Ward Core palette only via the render option without mutating view state (T5)', () => {
+    const state = levelToGameState(L1);
+    const view = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+    });
+    const snapshotBefore = JSON.stringify(view);
+
+    renderBoard(canvas, layout, view, {
+      devicePixelRatio: 1,
+      gilded: false,
+    });
+    expect(
+      recording.ops.some(
+        (op) => op.op === 'fill' && op.fillStyle === GILDED_CORE_COLORS.coreGold,
+      ),
+    ).toBe(false);
+    expect(
+      recording.ops.some(
+        (op) => op.op === 'fill' && op.fillStyle === BOARD_COLORS.coreGold,
+      ),
+    ).toBe(true);
+
+    recording.ops.length = 0;
+    renderBoard(canvas, layout, view, {
+      devicePixelRatio: 1,
+      gilded: true,
+    });
+    expect(
+      recording.ops.some(
+        (op) => op.op === 'fill' && op.fillStyle === GILDED_CORE_COLORS.coreHot,
+      ),
+    ).toBe(true);
+    expect(
+      recording.ops.some(
+        (op) => op.op === 'fill' && op.fillStyle === GILDED_CORE_COLORS.coreGold,
+      ),
+    ).toBe(true);
+    expect(
+      recording.ops.some(
+        (op) => op.op === 'fill' && op.fillStyle === GILDED_CORE_COLORS.coreDark,
+      ),
+    ).toBe(true);
+    expect(JSON.stringify(view)).toBe(snapshotBefore);
   });
 
   it('draws enemy ID tags only when Labels is enabled', () => {

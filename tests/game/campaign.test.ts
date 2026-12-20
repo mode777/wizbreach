@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseWalkthrough } from '../../src/content/walkthrough';
+import { SAVE_KEY } from '../../src/state/persist';
 import { tileCenter } from '../../src/render/iso';
 import type { Coord } from '../../src/rules/types';
 import { mountApp, type GameHandle } from '../../src/ui/app';
@@ -139,6 +140,7 @@ function playCanonicalThroughUI(
 
 beforeEach(() => {
   fake = installFakeCanvas();
+  window.localStorage.clear();
   fetchSpy = vi.fn();
   vi.stubGlobal('fetch', fetchSpy);
   storageSpies = [
@@ -155,6 +157,7 @@ afterEach(() => {
   handle?.destroy();
   handle = null;
   fake.restore();
+  window.localStorage.clear();
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -162,9 +165,21 @@ afterEach(() => {
 
 function expectNoSideEffects(): void {
   expect(fetchSpy).not.toHaveBeenCalled();
-  for (const spy of storageSpies) {
-    expect(spy).not.toHaveBeenCalled();
+  const [getItem, setItem, removeItem, clear, key] = storageSpies;
+  for (const call of getItem?.mock.calls ?? []) {
+    expect(call[0]).toBe(SAVE_KEY);
   }
+  for (const call of setItem?.mock.calls ?? []) {
+    expect(call[0]).toBe(SAVE_KEY);
+    expect(
+      new TextEncoder().encode(String(call[1])).length,
+    ).toBeLessThan(50 * 1024);
+    const parsed = JSON.parse(String(call[1])) as { version?: number };
+    expect(parsed.version).toBe(1);
+  }
+  expect(removeItem).not.toHaveBeenCalled();
+  expect(clear).not.toHaveBeenCalled();
+  expect(key).not.toHaveBeenCalled();
   expect(consoleErrorSpy).not.toHaveBeenCalled();
 }
 
