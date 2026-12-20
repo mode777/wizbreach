@@ -766,6 +766,22 @@ export function mountApp(
       store,
       labels: session.getSetting('labels'),
     });
+
+    const playSelectionFeedback = (wizardName?: string | null): void => {
+      audio.playSfx('uiSelect');
+      haptics.emit('select');
+      if (!game) {
+        return;
+      }
+      const state = store.getState();
+      const name = wizardName ?? controller.getState().selectedWizard;
+      const wizard = name ? state.wizards[name] : undefined;
+      game.fx.playSelection({
+        unitId: name ?? null,
+        coord: wizard ? { x: wizard.x, y: wizard.y } : null,
+      });
+    };
+
     const hud = mountHud(
       contentHost,
       {
@@ -773,8 +789,7 @@ export function mountApp(
           if (game) {
             game.fx.cancel();
             if (controller.selectWizard(wizard)) {
-              audio.playSfx('uiSelect');
-              haptics.emit('select');
+              playSelectionFeedback(wizard);
             }
           } else {
             controller.selectWizard(wizard);
@@ -784,8 +799,7 @@ export function mountApp(
           if (game) {
             game.fx.cancel();
             if (controller.selectSpell(spell)) {
-              audio.playSfx('uiSelect');
-              haptics.emit('select');
+              playSelectionFeedback();
             }
           } else {
             controller.selectSpell(spell);
@@ -830,7 +844,13 @@ export function mountApp(
       { showTerminalCard: false },
     );
     hud.root.dataset.view = 'game';
-    const tutorial = mountTutorial(hud.tutorialHost, { session, level });
+    const tutorial = mountTutorial(hud.tutorialHost, {
+      session,
+      level,
+      onQuip: () => {
+        audio.playSfx('quip');
+      },
+    });
     const canvas = hud.canvas;
 
     const fx = createAnimationPlayer({
@@ -1062,7 +1082,12 @@ export function mountApp(
       }
       const coord = pickFromEvent(active.layout, canvas, event);
       if (coord) {
-        controller.tapTile(coord);
+        const before = controller.getState();
+        const handled = controller.tapTile(coord);
+        const after = controller.getState();
+        if (handled && after.selectedWizard !== before.selectedWizard) {
+          playSelectionFeedback(after.selectedWizard);
+        }
       } else if (controller.getState().targeting !== null) {
         controller.cancel();
       }

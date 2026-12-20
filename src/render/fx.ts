@@ -1,7 +1,8 @@
-import type { GameEvent, GameState } from '../rules/types';
+import type { Coord, GameEvent, GameState } from '../rules/types';
 import { tileCenter, type IsoLayout } from './iso';
 import {
   buildMotionTimeline,
+  selectionMotion,
   type MotionStep,
   type MotionTimeline,
 } from './motion';
@@ -109,6 +110,11 @@ export interface AnimationPlaybackOptions {
   readonly reducedMotion?: boolean;
 }
 
+export interface SelectionPlaybackOptions {
+  readonly unitId?: string | null;
+  readonly coord?: Coord | null;
+}
+
 export interface AnimationPlayerOptions {
   readonly timing?: FxTiming | FxTimingInput | null;
   readonly onFrame?: (frame: FxFrame) => void;
@@ -126,6 +132,7 @@ export interface AnimationPlayer {
     events: readonly GameEvent[],
     options?: AnimationPlaybackOptions,
   ): MotionTimeline;
+  playSelection(options?: SelectionPlaybackOptions): MotionTimeline;
   cancel(): void;
   finish(): void;
   setReducedMotion(enabled: boolean): void;
@@ -254,11 +261,85 @@ export function createAnimationPlayer(
     }
   };
 
-  const computeTimeline = (): MotionTimeline => {
-    const timelineForMode = buildMotionTimeline(sourceEvents, {
+  const startPlayback = (
+    nextTimeline: MotionTimeline,
+    events: readonly GameEvent[],
+    playback: AnimationPlaybackOptions,
+    nextEnemyPhase: boolean,
+  ): MotionTimeline => {
+    clearRaf();
+    sourceEvents = [...events];
+    playbackOptions = { ...playback };
+    enemyPhase = nextEnemyPhase;
+    timeline = nextTimeline;
+    elapsedMs = 0;
+    finished = false;
+    cancelled = false;
+    if (timeline.steps.length === 0) {
+      active = false;
+      finished = true;
+      emit({ active: false, finished: true, cancelled: false });
+      return timeline;
+    }
+    active = true;
+    if (!timing) {
+      // No rAF available (for example jsdom/node): resolve immediately without
+      // gating state or input.
+      elapsedMs = timeline.totalDurationMs;
+      active = false;
+      finished = true;
+      emit({ active: false, finished: true, cancelled: false });
+      return timeline;
+    }
+    startedAt = timing.now();
+    emit({ active: true, finished: false, cancelled: false });
+    schedule();
+    return timeline;
+  };
+
+  const play = (
+    events: readonly GameEvent[],
+    playback: AnimationPlaybackOptions = {},
+  ): MotionTimeline => {
+    if (playback.reducedMotion !== undefined) {
+      reducedMotion = playback.reducedMotion === true;
+    }
+    const nextEnemyPhase =
+      playback.enemyPhase === true ||
+      events.some(
+        (event) =>
+          event.type === 'enemyMoved' ||
+          event.type === 'enemyAttack' ||
+          event.type === 'enemySpit' ||
+          event.type === 'enemyBlocked' ||
+          event.type === 'enemyStuck' ||
+          event.type === 'coreDamaged' ||
+          event.type === 'turnStarted',
+      );
+    const nextTimeline = {
+      ...buildMotionTimeline(events, { reducedMotion }),
       reducedMotion,
-    });
-    return { ...timelineForMode, reducedMotion };
+    };
+    return startPlayback(nextTimeline, events, playback, nextEnemyPhase);
+  };
+
+  const playSelection = (
+    selection: SelectionPlaybackOptions = {},
+  ): MotionTimeline => {
+    const base = selectionMotion({ reducedMotion });
+    const step: MotionStep = {
+      ...base,
+      unitId: selection.unitId ?? null,
+      from: selection.coord ?? null,
+      to: selection.coord ?? null,
+    };
+    const nextTimeline: MotionTimeline = {
+      steps: [step],
+      reducedMotion,
+      totalDurationMs: step.durationMs,
+      maxStepMs: step.durationMs,
+    };
+    return startPlayback(nextTimeline, [], {}, false);
   };
 
   const finishInternal = (): void => {
@@ -291,52 +372,24 @@ export function createAnimationPlayer(
     schedule();
   };
 
-  const play = (
-    events: readonly GameEvent[],
-    playback: AnimationPlaybackOptions = {},
-  ): MotionTimeline => {
-    clearRaf();
-    sourceEvents = [...events];
-    playbackOptions = { ...playback };
-    if (playback.reducedMotion !== undefined) {
-      reducedMotion = playback.reducedMotion === true;
+  const computeTimeline = (): MotionTimeline => {
+    if (sourceEvents.length === 0 && timeline.steps[0]?.event === 'select') {
+      const previous = timeline.steps[0];
+      const base = selectionMotion({ reducedMotion });
+      const step: MotionStep = {
+        ...base,
+        unitId: previous.unitId,
+        from: previous.from,
+        to: previous.to,
+      };
+      return {
+        steps: [step],
+        reducedMotion,
+        totalDurationMs: step.durationMs,
+        maxStepMs: step.durationMs,
+      };
     }
-    enemyPhase =
-      playback.enemyPhase === true ||
-      events.some(
-        (event) =>
-          event.type === 'enemyMoved' ||
-          event.type === 'enemyAttack' ||
-          event.type === 'enemySpit' ||
-          event.type === 'enemyBlocked' ||
-          event.type === 'enemyStuck' ||
-          event.type === 'coreDamaged' ||
-          event.type === 'turnStarted',
-      );
-    timeline = computeTimeline();
-    elapsedMs = 0;
-    finished = false;
-    cancelled = false;
-    if (timeline.steps.length === 0) {
-      active = false;
-      finished = true;
-      emit({ active: false, finished: true, cancelled: false });
-      return timeline;
-    }
-    active = true;
-    if (!timing) {
-      // No rAF available (for example jsdom/node): resolve immediately without
-      // gating state or input.
-      elapsedMs = timeline.totalDurationMs;
-      active = false;
-      finished = true;
-      emit({ active: false, finished: true, cancelled: false });
-      return timeline;
-    }
-    startedAt = timing.now();
-    emit({ active: true, finished: false, cancelled: false });
-    schedule();
-    return timeline;
+    return { ...buildMotionTimeline(sourceEvents, { reducedMotion }), reducedMotion };
   };
 
   const cancel = (): void => {
@@ -361,10 +414,7 @@ export function createAnimationPlayer(
     reducedMotion = enabled;
     if (!active) {
       if (timeline.steps.length > 0) {
-        timeline = {
-          ...buildMotionTimeline(sourceEvents, { reducedMotion }),
-          reducedMotion,
-        };
+        timeline = computeTimeline();
       }
       return;
     }
@@ -392,6 +442,7 @@ export function createAnimationPlayer(
     getTimeline: (): MotionTimeline => timeline,
     getFrame: (): FxFrame => buildFrame(),
     play,
+    playSelection,
     cancel,
     finish,
     setReducedMotion,

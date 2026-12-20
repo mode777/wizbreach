@@ -221,6 +221,193 @@ describe('GDD §6.3 event-to-motion timeline (T1)', () => {
     ).toEqual([600]);
   });
 
+  it('maps every Gale collision obstacle (wall, edge, Core, Ward, Rift) to one impact step', () => {
+    const cast: GameEvent = {
+      type: 'cast',
+      wizard: 'Gust',
+      spell: 'Gale',
+      target: 'M1',
+      direction: 'E',
+    };
+
+    const wall = buildMotionTimeline([
+      cast,
+      {
+        type: 'pushStep',
+        enemyId: 'M1',
+        from: { x: 4, y: 1 },
+        to: { x: 4, y: 2 },
+      },
+      {
+        type: 'pushBlocked',
+        enemyId: 'M1',
+        obstacle: 'wall',
+        tile: { x: 4, y: 3 },
+      },
+      {
+        type: 'enemyDamaged',
+        enemyId: 'M1',
+        kind: 'Mite',
+        amount: 1,
+        hpBefore: 2,
+        hpAfter: 1,
+        reason: 'wall',
+      },
+    ]);
+    expect(wall.steps.map((step) => step.event)).toEqual([
+      'galeCast',
+      'galePush',
+      'galeImpact',
+    ]);
+    expect(wall.steps.map((step) => step.durationMs)).toEqual([160, 110, 220]);
+    expect(wall.steps[2]).toMatchObject({
+      event: 'galeImpact',
+      effect: 'hit',
+      nudgePx: 3,
+      shakePx: 2,
+      to: { x: 4, y: 3 },
+    });
+
+    const edge = buildMotionTimeline([
+      cast,
+      {
+        type: 'pushBlocked',
+        enemyId: 'M1',
+        obstacle: 'edge',
+        tile: { x: 5, y: 1 },
+      },
+      {
+        type: 'enemyDamaged',
+        enemyId: 'M1',
+        kind: 'Mite',
+        amount: 1,
+        hpBefore: 1,
+        hpAfter: 0,
+        reason: 'edge',
+      },
+      {
+        type: 'enemyDied',
+        enemyId: 'M1',
+        kind: 'Mite',
+        tile: { x: 4, y: 1 },
+        reason: 'edge',
+      },
+    ]);
+    expect(edge.steps.map((step) => step.event)).toEqual([
+      'galeCast',
+      'galeImpact',
+    ]);
+    expect(edge.steps.map((step) => step.durationMs)).toEqual([160, 220]);
+
+    const core = buildMotionTimeline([
+      cast,
+      {
+        type: 'pushBlocked',
+        enemyId: 'M1',
+        obstacle: 'core',
+        tile: { x: 4, y: 1 },
+      },
+      {
+        type: 'enemyDamaged',
+        enemyId: 'M1',
+        kind: 'Mite',
+        amount: 1,
+        hpBefore: 1,
+        hpAfter: 0,
+        reason: 'core',
+      },
+      {
+        type: 'enemyDied',
+        enemyId: 'M1',
+        kind: 'Mite',
+        tile: { x: 4, y: 1 },
+        reason: 'core',
+      },
+    ]);
+    expect(core.steps.map((step) => step.event)).toEqual([
+      'galeCast',
+      'galeImpact',
+    ]);
+    expect(core.steps.map((step) => step.durationMs)).toEqual([160, 220]);
+
+    const ward = buildMotionTimeline([
+      cast,
+      {
+        type: 'pushBlocked',
+        enemyId: 'M1',
+        obstacle: 'ward',
+        tile: { x: 4, y: 1 },
+      },
+      {
+        type: 'wardRemoved',
+        tile: { x: 4, y: 1 },
+        reason: 'collision',
+      },
+      {
+        type: 'enemyDamaged',
+        enemyId: 'M1',
+        kind: 'Mite',
+        amount: 1,
+        hpBefore: 1,
+        hpAfter: 0,
+        reason: 'ward',
+      },
+      {
+        type: 'enemyDied',
+        enemyId: 'M1',
+        kind: 'Mite',
+        tile: { x: 4, y: 1 },
+        reason: 'ward',
+      },
+    ]);
+    expect(ward.steps.map((step) => step.event)).toEqual([
+      'galeCast',
+      'galeImpact',
+      'wardBreak',
+    ]);
+    expect(ward.steps.map((step) => step.durationMs)).toEqual([160, 220, 160]);
+
+    const rift = buildMotionTimeline([
+      cast,
+      {
+        type: 'pushBlocked',
+        enemyId: 'M1',
+        obstacle: 'rift',
+        tile: { x: 4, y: 1 },
+      },
+      {
+        type: 'enemyDied',
+        enemyId: 'M1',
+        kind: 'Mite',
+        tile: { x: 4, y: 1 },
+        reason: 'rift',
+      },
+    ]);
+    expect(rift.steps.map((step) => step.event)).toEqual([
+      'galeCast',
+      'rift',
+    ]);
+    expect(rift.steps.map((step) => step.durationMs)).toEqual([160, 320]);
+
+    for (const reason of ['wall', 'edge', 'core', 'ward', 'unit', 'collision'] as const) {
+      const steps = eventToMotionSteps({
+        type: 'enemyDamaged',
+        enemyId: 'M1',
+        kind: 'Mite',
+        amount: 1,
+        hpBefore: 2,
+        hpAfter: 1,
+        reason,
+      });
+      expect(steps).toHaveLength(1);
+      expect(steps[0]).toMatchObject({
+        event: 'galeImpact',
+        effect: 'hit',
+        durationMs: 220,
+      });
+    }
+  });
+
   it('keeps every step at or below the 600 ms GDD ceiling', () => {
     const events: GameEvent[] = [
       { type: 'cast', wizard: 'Gust', spell: 'Gale', target: 'M2', direction: 'N' },

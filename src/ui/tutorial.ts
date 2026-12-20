@@ -20,6 +20,7 @@ export interface TutorialOptions {
   readonly session: Session;
   readonly level: LevelData;
   readonly timers?: TutorialTimers;
+  readonly onQuip?: (text: string) => void;
 }
 
 export interface TutorialView {
@@ -225,6 +226,7 @@ export function mountTutorial(
     }
     quipIndex = index;
     currentQuip = text;
+    options.onQuip?.(text);
     const bubble = makeElement(doc, 'aside', 'quip-bubble');
     bubble.setAttribute('role', 'status');
     bubble.setAttribute('aria-live', 'polite');

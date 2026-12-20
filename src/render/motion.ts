@@ -1,4 +1,9 @@
-import type { Coord, Direction, GameEvent } from '../rules/types';
+import type {
+  Coord,
+  DamageReason,
+  Direction,
+  GameEvent,
+} from '../rules/types';
 
 /**
  * Pure GDD §6.3 event-to-motion timeline mapping.
@@ -264,6 +269,35 @@ function moveSteps(
   return steps;
 }
 
+/** Build a single GDD §6.3 Gale collision impact step. */
+function galeImpactStep(
+  input: {
+    readonly unitId?: string | null;
+    readonly coord?: Coord | null;
+    readonly damage?: number | null;
+  },
+  options: MotionOptions,
+): MotionStep {
+  return makeStep(
+    {
+      event: 'galeImpact',
+      effect: 'hit',
+      label: eventLabel('galeImpact'),
+      to: input.coord ?? null,
+      nudgePx: 3,
+      shakePx: 2,
+      unitId: input.unitId ?? null,
+      damage: input.damage ?? null,
+    },
+    options,
+  );
+}
+
+/** All non-Bolt/non-Rift damage reasons come from a Gale push collision. */
+function isGaleImpactReason(reason: DamageReason): boolean {
+  return reason !== 'bolt' && reason !== 'rift';
+}
+
 function singleEvent(
   event: GameEvent,
   options: MotionOptions,
@@ -321,9 +355,15 @@ function singleEvent(
       ];
     case 'pushBlocked':
       if (event.obstacle === 'rift') {
+        // The Rift fall step carries the timing.
         return [];
       }
-      return [];
+      return [
+        galeImpactStep(
+          { unitId: event.enemyId, coord: event.tile },
+          options,
+        ),
+      ];
     case 'enemyDamaged': {
       if (event.reason === 'bolt') {
         return [
@@ -342,15 +382,10 @@ function singleEvent(
       if (event.reason === 'rift') {
         return [];
       }
-      if (event.reason === 'collision' || event.reason === 'unit') {
+      if (isGaleImpactReason(event.reason)) {
         return [
-          makeStep(
+          galeImpactStep(
             {
-              event: 'galeImpact',
-              effect: 'hit',
-              label: eventLabel('galeImpact'),
-              nudgePx: 3,
-              shakePx: 2,
               unitId: event.enemyId,
               damage: event.amount,
             },
@@ -387,17 +422,10 @@ function singleEvent(
           ),
         ];
       }
-      if (event.reason === 'collision' || event.reason === 'unit') {
+      if (isGaleImpactReason(event.reason)) {
         return [
-          makeStep(
-            {
-              event: 'galeImpact',
-              effect: 'hit',
-              label: eventLabel('galeImpact'),
-              nudgePx: 3,
-              shakePx: 2,
-              unitId: event.enemyId,
-            },
+          galeImpactStep(
+            { unitId: event.enemyId, coord: event.tile },
             options,
           ),
         ];
@@ -603,18 +631,15 @@ function timelineEventSteps(
       if (event.reason === 'bolt' && context.boltCast) {
         return [];
       }
-      if (
-        (event.reason === 'collision' || event.reason === 'unit') &&
-        context.galeActive
-      ) {
+      if (event.reason === 'rift') {
+        return [];
+      }
+      if (isGaleImpactReason(event.reason)) {
         if (context.galeImpact) {
           return [];
         }
         context.galeImpact = true;
         return singleEvent(event, options);
-      }
-      if (event.reason === 'rift') {
-        return [];
       }
       return singleEvent(event, options);
     case 'enemyDied':
@@ -622,26 +647,31 @@ function timelineEventSteps(
         context.boltCast = false;
         return [];
       }
-      if (
-        (event.reason === 'collision' || event.reason === 'unit') &&
-        context.galeImpact
-      ) {
-        context.galeImpact = false;
-        return [];
-      }
       if (event.reason === 'rift') {
         context.galeActive = false;
+        return singleEvent(event, options);
+      }
+      if (isGaleImpactReason(event.reason)) {
+        context.galeActive = false;
+        if (context.galeImpact) {
+          return [];
+        }
+        context.galeImpact = true;
+        return singleEvent(event, options);
       }
       return singleEvent(event, options);
     case 'pushStep':
-      context.galeImpact = false;
       return singleEvent(event, options);
     case 'pushBlocked':
       if (event.obstacle === 'rift') {
         // The Rift fall step carries the timing.
         return [];
       }
-      return [];
+      if (context.galeImpact) {
+        return [];
+      }
+      context.galeImpact = true;
+      return singleEvent(event, options);
     case 'wardPlaced':
       context.galeActive = false;
       return singleEvent(event, options);

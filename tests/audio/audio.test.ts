@@ -15,6 +15,8 @@ import {
   type FetchResponseLike,
   type GainNodeLike,
 } from '../../src/audio/audio';
+import { mountApp } from '../../src/ui/app';
+import { installFakeCanvas } from '../helpers/canvas';
 
 class FakeGain implements GainNodeLike {
   readonly gain = { value: 1 };
@@ -347,6 +349,31 @@ describe('audio manager (T3)', () => {
     expect(audio.playSfx('bolt')).toBe(false);
 
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+
+  it('plays the quip SFX cue when a level-start quip is shown in the app', async () => {
+    const context = new FakeAudioContext();
+    audio = createAudioManager({
+      contextFactory: () => context,
+      fetchImpl: makeFetchMock(),
+      decodeImpl: async () => ({ duration: 0.1 }),
+    });
+    expect(await audio.unlock()).toBe(true);
+    const playSfx = vi.spyOn(audio, 'playSfx');
+    const fakeCanvas = installFakeCanvas();
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.append(root);
+    const app = mountApp(root, { audio });
+    try {
+      expect(app.startLevel('L1')).toBe(true);
+      expect(root.querySelector('.quip-bubble')).not.toBeNull();
+      expect(playSfx.mock.calls).toContainEqual(['quip']);
+    } finally {
+      app.destroy();
+      fakeCanvas.restore();
+      document.body.replaceChildren();
+    }
   });
 
   it('keeps the manifest to local same-origin URLs only', () => {

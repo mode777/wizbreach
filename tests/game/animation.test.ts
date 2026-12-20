@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requireLevel } from '../../src/content/levels';
 import { createAnimationPlayer, type FxFrame, type FxTiming } from '../../src/render/fx';
+import { tileCenter } from '../../src/render/iso';
 import { applyAction } from '../../src/rules/engine';
 import { createGameStore } from '../../src/state/store';
 import { mountApp, type GameHandle } from '../../src/ui/app';
@@ -176,6 +177,35 @@ describe('non-gating app animation wiring (T2)', () => {
     return { root, active: handle, timing };
   }
 
+  function prepareCanvas(active: GameHandle): void {
+    const layout = active.getLayout();
+    vi.spyOn(active.canvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: layout.canvasWidth,
+      height: layout.canvasHeight,
+      right: layout.canvasWidth,
+      bottom: layout.canvasHeight,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+  }
+
+  function tapCanvasTile(
+    active: GameHandle,
+    coord: { readonly x: number; readonly y: number },
+  ): void {
+    const center = tileCenter(active.getLayout(), coord);
+    active.canvas.dispatchEvent(
+      new MouseEvent('click', {
+        clientX: center.x,
+        clientY: center.y,
+        bubbles: true,
+      }),
+    );
+  }
+
   it('resolves store/controller state immediately while animation replays, and input still resolves', () => {
     const { active } = mountWithTiming();
     expect(active.startLevel('L1')).toBe(true);
@@ -269,6 +299,72 @@ describe('non-gating app animation wiring (T2)', () => {
       expect(step.translate).toBeNull();
     }
     expect(active.root.classList.contains('is-reduced-motion')).toBe(true);
+  });
+
+  it('plays the 80 ms selection timeline for HUD and board-tap wizard selection', () => {
+    const { active, root } = mountWithTiming();
+    active.session.recordWin('L1', {
+      stars: 3,
+      turns: 2,
+      coreHp: 3,
+      coreMax: 3,
+    });
+    expect(active.startLevel('L2')).toBe(true);
+
+    const slippChip = root.querySelector<HTMLButtonElement>(
+      '.squad-chip[data-wizard="Slipp"]',
+    );
+    expect(slippChip).not.toBeNull();
+    slippChip?.click();
+    expect(active.controller.getState().selectedWizard).toBe('Slipp');
+    expect(active.fx.isActive()).toBe(true);
+    expect(active.fx.isEnemyPhase()).toBe(false);
+    expect(active.fx.getFrame().steps).toHaveLength(1);
+    expect(active.fx.getFrame().step).toMatchObject({
+      event: 'select',
+      durationMs: 80,
+      liftPx: 6,
+    });
+
+    // A board tap that changes selection replays the same 80 ms timeline.
+    prepareCanvas(active);
+    const gust = active.store.getState().wizards.Gust;
+    expect(gust).toBeDefined();
+    tapCanvasTile(active, { x: gust?.x ?? 0, y: gust?.y ?? 0 });
+    expect(active.controller.getState().selectedWizard).toBe('Gust');
+    expect(active.fx.isActive()).toBe(true);
+    expect(active.fx.getFrame().step).toMatchObject({
+      event: 'select',
+      durationMs: 80,
+      unitId: 'Gust',
+    });
+  });
+
+  it('emits select SFX and haptic when a board tap changes wizard selection', () => {
+    const timing = new ManualTiming();
+    const vibrate = vi.fn(() => true);
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.append(root);
+    handle = mountApp(root, { timing, hapticsOptions: { vibrate } });
+    const active = handle;
+    const playSfxSpy = vi.spyOn(active.audio, 'playSfx');
+    active.session.recordWin('L1', {
+      stars: 3,
+      turns: 2,
+      coreHp: 3,
+      coreMax: 3,
+    });
+    expect(active.startLevel('L2')).toBe(true);
+
+    prepareCanvas(active);
+    const slipp = active.store.getState().wizards.Slipp;
+    expect(slipp).toBeDefined();
+    tapCanvasTile(active, { x: slipp?.x ?? 0, y: slipp?.y ?? 0 });
+
+    expect(active.controller.getState().selectedWizard).toBe('Slipp');
+    expect(playSfxSpy.mock.calls).toContainEqual(['uiSelect']);
+    expect(vibrate).toHaveBeenCalledWith(10);
   });
 });
 
