@@ -7,7 +7,7 @@ import {
   type IsoLayout,
   type Point,
 } from './iso';
-import { BOARD_COLORS } from './theme';
+import { BOARD_COLORS, GILDED_CORE_COLORS } from './theme';
 import {
   drawHighlights,
   drawIntentOverlays,
@@ -158,9 +158,16 @@ function drawCore(
   ctx: CanvasRenderingContext2D,
   layout: IsoLayout,
   view: GameViewModel,
+  gilded: boolean,
 ): void {
   const hp = view.core.hp;
   const max = view.core.max;
+  const hot = gilded ? GILDED_CORE_COLORS.coreHot : BOARD_COLORS.coreHot;
+  const gold = gilded ? GILDED_CORE_COLORS.coreGold : BOARD_COLORS.coreGold;
+  const dark = gilded ? GILDED_CORE_COLORS.coreDark : BOARD_COLORS.coreDark;
+  const glowSoft = gilded
+    ? GILDED_CORE_COLORS.glowSoft
+    : BOARD_COLORS.goldSoft;
   ctx.save();
   if (hp <= 0) {
     ctx.globalAlpha = 0.45;
@@ -170,20 +177,20 @@ function drawCore(
     layout,
     view.coreCoord,
     26,
-    BOARD_COLORS.coreHot,
-    BOARD_COLORS.coreGold,
-    BOARD_COLORS.coreDark,
-    BOARD_COLORS.coreDark,
+    hot,
+    gold,
+    dark,
+    dark,
   );
   const center = tileCenter(layout, view.coreCoord);
   const glowY = center.y - 28;
   ctx.beginPath();
   ctx.arc(center.x, glowY, 9, 0, Math.PI * 2);
-  ctx.fillStyle = BOARD_COLORS.goldSoft;
+  ctx.fillStyle = glowSoft;
   ctx.fill();
   ctx.beginPath();
   ctx.arc(center.x, glowY, 4.5, 0, Math.PI * 2);
-  ctx.fillStyle = BOARD_COLORS.coreHot;
+  ctx.fillStyle = hot;
   ctx.fill();
 
   if (hp > 0 && hp * 2 <= max) {
@@ -223,6 +230,7 @@ function drawWard(
 
 export interface DrawBoardOptions {
   readonly labels?: boolean;
+  readonly gilded?: boolean;
 }
 
 /** Draw the full Canvas2D scene in CSS-pixel coordinates. */
@@ -239,7 +247,7 @@ export function drawBoard(
   drawHighlights(ctx, layout, view);
   drawWalls(ctx, layout, view);
   drawRifts(ctx, layout, view);
-  drawCore(ctx, layout, view);
+  drawCore(ctx, layout, view, options.gilded === true);
   drawWard(ctx, layout, view);
   drawUnits(ctx, layout, view, options.labels ?? view.labels);
   drawIntentOverlays(ctx, layout, view);
@@ -250,6 +258,7 @@ export function drawBoard(
 export interface RenderBoardOptions {
   readonly devicePixelRatio?: number;
   readonly labels?: boolean;
+  readonly gilded?: boolean;
 }
 
 /**
@@ -282,6 +291,9 @@ export function renderBoard(
   }
   ctx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
   ctx.clearRect(0, 0, layout.canvasWidth, layout.canvasHeight);
-  drawBoard(ctx, layout, view, { labels: options.labels });
+  drawBoard(ctx, layout, view, {
+    labels: options.labels,
+    gilded: options.gilded,
+  });
   return true;
 }

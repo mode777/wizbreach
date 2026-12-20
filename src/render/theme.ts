@@ -41,3 +41,11 @@ export const BOARD_COLORS = {
   riftGlow: '#A78BFA',
   labelBg: 'rgba(14, 11, 34, 0.88)',
 } as const;
+
+/** Cosmetic 15/15 Gilded Ward Core palette (gold-tinted, no rules effect). */
+export const GILDED_CORE_COLORS = {
+  coreHot: '#FFF7CC',
+  coreGold: '#FFD24A',
+  coreDark: '#B8860B',
+  glowSoft: 'rgba(255, 210, 74, 0.5)',
+} as const;

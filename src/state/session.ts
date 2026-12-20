@@ -3,12 +3,12 @@ import { COACH_MARKS } from '../content/reference';
 import type { EnemyKind } from '../rules/types';
 
 /**
- * In-memory Stage 5 session store.
+ * In-memory session store.
  *
  * Tracks level unlocks, per-level best stars/results, five settings, seen
  * enemy/coach flags, and session elapsed time for the current page session.
- * There is intentionally no `localStorage`/network access here; persistence is
- * deferred to the future `persist.ts` boundary.
+ * Loaded progression can be seeded from `persist.ts`, but this module has no
+ * `localStorage`/network access; persistence stays in the `persist.ts` boundary.
  */
 
 export type SettingKey =
@@ -70,9 +70,16 @@ export interface SessionSnapshot {
   readonly gildedWardUnlocked: boolean;
 }
 
+export interface SessionProgression {
+  readonly unlocked: number;
+  readonly best: Readonly<Record<string, LevelBest>>;
+  readonly settings: Settings;
+}
+
 export interface SessionOptions {
   readonly clock?: () => number;
   readonly levelIds?: readonly string[];
+  readonly progress?: Partial<SessionProgression>;
 }
 
 export type SessionListener = (snapshot: SessionSnapshot) => void;
@@ -107,6 +114,7 @@ export interface Session {
   claimCoachMarks(levelId: string): readonly string[];
   getElapsedMs(): number;
   getElapsedLabel(): string;
+  getProgression(): SessionProgression;
 }
 
 const EMPTY_BEST: LevelBest = { stars: 0, bestTurns: null, bestCore: null };
@@ -121,14 +129,90 @@ export function formatElapsedTime(ms: number): string {
   return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
 }
 
+function normalizeUnlockedCount(
+  value: unknown,
+  maxLevels: number,
+): number {
+  if (maxLevels <= 0) {
+    return 0;
+  }
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 1;
+  }
+  const count = Math.trunc(value);
+  return Math.min(maxLevels, Math.max(1, count));
+}
+
+function normalizeSettings(input: unknown): Settings {
+  const next = { ...DEFAULT_SETTINGS };
+  if (typeof input !== 'object' || input === null) {
+    return next;
+  }
+  const record = input as Partial<Record<SettingKey, unknown>>;
+  for (const key of SETTING_KEYS) {
+    const value = record[key];
+    if (typeof value === 'boolean') {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
+function normalizeBest(
+  input: unknown,
+  levelIds: readonly string[],
+): Record<string, LevelBest> {
+  const normalized: Record<string, LevelBest> = {};
+  if (typeof input !== 'object' || input === null) {
+    return normalized;
+  }
+  const record = input as Record<string, unknown>;
+  for (const levelId of levelIds) {
+    const raw = record[levelId];
+    if (typeof raw !== 'object' || raw === null) {
+      continue;
+    }
+    const item = raw as Partial<LevelBest>;
+    const starsValue =
+      typeof item.stars === 'number' && Number.isFinite(item.stars)
+        ? Math.min(3, Math.max(0, Math.trunc(item.stars)))
+        : 0;
+    const bestTurns =
+      typeof item.bestTurns === 'number' &&
+      Number.isFinite(item.bestTurns) &&
+      item.bestTurns >= 0
+        ? Math.trunc(item.bestTurns)
+        : null;
+    const bestCore =
+      typeof item.bestCore === 'number' &&
+      Number.isFinite(item.bestCore) &&
+      item.bestCore >= 0
+        ? Math.trunc(item.bestCore)
+        : null;
+    normalized[levelId] = {
+      stars: starsValue,
+      bestTurns,
+      bestCore,
+    };
+  }
+  return normalized;
+}
+
 export function createSession(options: SessionOptions = {}): Session {
   const clock = options.clock ?? (() => Date.now());
   const levelIds = options.levelIds ?? LEVELS.map((level) => level.id);
   const startedAt = clock();
+  const unlockedCount = normalizeUnlockedCount(
+    options.progress?.unlocked,
+    levelIds.length,
+  );
 
-  let unlocked = new Set<string>(levelIds.length > 0 ? [levelIds[0] as string] : []);
-  let best: Record<string, LevelBest> = {};
-  let settings: Settings = { ...DEFAULT_SETTINGS };
+  let unlocked = new Set<string>(levelIds.slice(0, unlockedCount));
+  let best: Record<string, LevelBest> = normalizeBest(
+    options.progress?.best,
+    levelIds,
+  );
+  let settings: Settings = normalizeSettings(options.progress?.settings);
   let seenEnemies = new Set<EnemyKind>();
   let seenCoachLevels = new Set<string>();
   let seenCoachKeys = new Set<string>();
@@ -329,6 +413,17 @@ export function createSession(options: SessionOptions = {}): Session {
     claimCoachMarks,
     getElapsedMs: (): number => Math.max(0, clock() - startedAt),
     getElapsedLabel: (): string => formatElapsedTime(clock() - startedAt),
+    getProgression: (): SessionProgression => {
+      const count = levelIds.reduce(
+        (total, levelId) => total + (unlocked.has(levelId) ? 1 : 0),
+        0,
+      );
+      return {
+        unlocked: count,
+        best: { ...best },
+        settings: { ...settings },
+      };
+    },
   };
 
   return session;

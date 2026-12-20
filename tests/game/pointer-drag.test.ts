@@ -108,6 +108,7 @@ function installCaptureSpies(active: GameHandle): {
 
 beforeEach(() => {
   fake = installFakeCanvas();
+  window.localStorage.clear();
   consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -118,6 +119,7 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 describe('app-level Gale pointer drag (AC4)', () => {

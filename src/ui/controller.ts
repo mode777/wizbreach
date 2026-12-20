@@ -19,12 +19,12 @@ import {
 } from '../state/store';
 
 /**
- * Tap/input state machine for the Stage 5 gameplay layer.
+ * Tap/input state machine for the gameplay layer.
  *
  * The controller owns UI selection/targeting/drag state only. Every gameplay
  * transition is dispatched to the store (and therefore to the pure rules
- * engine); disabled controls, illegal taps, and Undo/Rewind guards never
- * dispatch. Undo/Rewind history and charge semantics are deferred to Stage 6.
+ * engine); disabled controls and illegal taps never dispatch. Undo/Rewind
+ * delegate to the store's attempt history and clear targeting/drag on restore.
  */
 
 export interface GaleDragState {
@@ -149,6 +149,11 @@ export function createController(
           ? galeDrag.direction
           : null,
       labels,
+      undoAvailable: store.canUndo(),
+      rewindAvailable: store.canRewind(),
+      rewindCharges: store.getRewindCharges(),
+      rewindsUsed: store.getRewindsUsed(),
+      undoDepth: store.getUndoDepth(),
     });
 
   const clearTargeting = (): void => {
@@ -552,8 +557,23 @@ export function createController(
     return result;
   };
 
-  const undo = (): boolean => false;
-  const rewind = (): boolean => false;
+  const undo = (): boolean => {
+    if (!store.undo()) {
+      return false;
+    }
+    clearTargeting();
+    emit();
+    return true;
+  };
+
+  const rewind = (): boolean => {
+    if (!store.rewind()) {
+      return false;
+    }
+    clearTargeting();
+    emit();
+    return true;
+  };
 
   const setLabels = (enabled: boolean): void => {
     if (labels === enabled) {

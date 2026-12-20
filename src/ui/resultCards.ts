@@ -7,10 +7,10 @@ import { applyMinTarget, makeButton, makeElement } from './dom';
 import type { OverlayView } from './overlays';
 
 /**
- * Stage 5 result cards: Victory (SCR-VICTORY), Defeat (SCR-DEFEAT), and
- * Ward Secured (SCR-WARD-SECURED), plus share-string handling via Web Share API
- * with clipboard fallback. Share is disabled when neither API is available and
- * never logs console errors.
+ * Result cards: Victory (SCR-VICTORY), Defeat (SCR-DEFEAT), and Ward Secured
+ * (SCR-WARD-SECURED), plus share-string handling via Web Share API with
+ * clipboard fallback. Share is disabled when neither API is available and never
+ * logs console errors.
  */
 
 export interface ResultStats {
@@ -23,6 +23,7 @@ export interface ResultStats {
   readonly coreHp: number;
   readonly coreMax: number;
   readonly rewinds?: number;
+  readonly rewindCharges?: number;
 }
 
 export interface ShareCapabilities {
@@ -246,16 +247,23 @@ export function mountDefeatCard(
   turnLine.textContent = `Turn ${turns} / Par ${stats.par}`;
 
   const actions = makeElement(doc, 'div', 'result-actions');
-  const rewind = makeButton(doc, 'Rewind (2)', 'rewind-btn');
-  rewind.disabled = true;
-  rewind.setAttribute('aria-disabled', 'true');
-  rewind.classList.add('is-disabled');
-  rewind.setAttribute('aria-label', 'Rewind (2), unavailable');
-  rewind.addEventListener('click', () => {
-    if (!rewind.disabled) {
-      handlers.onRewind?.();
-    }
-  });
+  const remainingRewinds =
+    stats.rewindCharges === undefined ? 2 : stats.rewindCharges;
+  if (remainingRewinds > 0) {
+    const rewindLabel = `Rewind (${remainingRewinds})`;
+    const rewind = makeButton(doc, rewindLabel, 'rewind-btn', () => {
+      if (!rewind.disabled) {
+        handlers.onRewind?.();
+      }
+    });
+    rewind.disabled = false;
+    rewind.setAttribute('aria-disabled', 'false');
+    rewind.setAttribute(
+      'aria-label',
+      `Rewind (${remainingRewinds}), restore the start of the defeated turn`,
+    );
+    actions.append(rewind);
+  }
   const retry = makeButton(doc, 'Retry', 'retry-btn', handlers.onRetry);
   const levels = makeButton(
     doc,
@@ -263,7 +271,7 @@ export function mountDefeatCard(
     'level-select-btn',
     handlers.onLevelSelect,
   );
-  actions.append(rewind, retry, levels);
+  actions.append(retry, levels);
   card.append(title, subtitle, coreLine, turnLine, actions);
   root.append(card);
   container.append(root);

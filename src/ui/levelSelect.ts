@@ -13,17 +13,25 @@ import { applyMinTarget, makeElement } from './dom';
 /**
  * Level Select entry view (SCR-LS): five diorama nodes with stars, Par,
  * mechanic hints, and lock state; total-stars header; Gilded Ward status; Help
- * and Settings entries. Progression is session-only (in memory).
+ * and Settings entries; plus a Continue affordance for a valid saved attempt.
  */
+
+export interface ActiveAttemptSummary {
+  readonly levelId: string;
+  readonly levelName?: string;
+  readonly turn: number;
+}
 
 export interface LevelSelectHandlers {
   readonly onStartLevel: (levelId: string) => void;
+  readonly onContinue?: (levelId: string) => void;
   readonly onOpenLedger?: () => void;
   readonly onOpenSettings?: () => void;
 }
 
 export interface LevelSelectOptions extends LevelSelectHandlers {
   readonly session?: Session;
+  readonly activeAttempt?: ActiveAttemptSummary | null;
 }
 
 export interface LevelSelectView {
@@ -73,6 +81,30 @@ export function mountLevelSelect(
   titleRow.append(title, starsSummary);
   header.append(topActions, titleRow);
 
+  const chooseContinueAttempt = (): ActiveAttemptSummary | null => {
+    const attempt = options.activeAttempt;
+    if (
+      !attempt ||
+      !Number.isInteger(attempt.turn) ||
+      attempt.turn < 1 ||
+      !LEVELS.some((level) => level.id === attempt.levelId)
+    ) {
+      return null;
+    }
+    return attempt;
+  };
+  const continueAttempt = chooseContinueAttempt();
+
+  const continueButton = makeElement(doc, 'button', 'ls-continue-btn primary-btn');
+  continueButton.type = 'button';
+  continueButton.dataset.testid = 'continue';
+  applyMinTarget(continueButton);
+  continueButton.addEventListener('click', () => {
+    if (!continueButton.disabled && continueAttempt) {
+      options.onContinue?.(continueAttempt.levelId);
+    }
+  });
+
   const nodes = makeElement(doc, 'div', 'ls-nodes');
   const reward = makeElement(doc, 'section', 'ls-reward');
   reward.setAttribute('aria-label', 'Gilded Ward reward');
@@ -82,10 +114,33 @@ export function mountLevelSelect(
   const rewardDetail = makeElement(doc, 'p', 'ls-reward-detail');
   reward.append(rewardTitle, rewardStatus, rewardDetail);
 
-  root.append(header, nodes, reward);
+  root.append(header, continueButton, nodes, reward);
   container.replaceChildren(root);
 
   const render = (snapshot: SessionSnapshot = session.getSnapshot()): void => {
+    if (continueAttempt) {
+      const level = LEVELS.find((item) => item.id === continueAttempt?.levelId);
+      const levelName = continueAttempt.levelName ?? level?.name ?? '';
+      const namePart = levelName ? ` · ${levelName}` : '';
+      continueButton.hidden = false;
+      continueButton.disabled = false;
+      continueButton.setAttribute('aria-disabled', 'false');
+      continueButton.dataset.level = continueAttempt.levelId;
+      continueButton.dataset.turn = String(continueAttempt.turn);
+      continueButton.textContent = `Continue ${continueAttempt.levelId} · Turn ${continueAttempt.turn}`;
+      continueButton.setAttribute(
+        'aria-label',
+        `Continue ${continueAttempt.levelId}${namePart}, Turn ${continueAttempt.turn}`,
+      );
+    } else {
+      continueButton.hidden = true;
+      continueButton.disabled = true;
+      continueButton.setAttribute('aria-disabled', 'true');
+      delete continueButton.dataset.level;
+      delete continueButton.dataset.turn;
+      continueButton.textContent = 'Continue';
+      continueButton.setAttribute('aria-label', 'Continue, no saved attempt');
+    }
     const total = snapshot.totalStars;
     const maxStars = LEVELS.length * 3;
     starsTotal.textContent = `${total} / ${maxStars}`;

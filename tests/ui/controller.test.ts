@@ -439,7 +439,7 @@ describe('controller Stage 5 Swap/Ward, Gale drag, guards (T4)', () => {
     expect(controller.getState().targeting).toBeNull();
   });
 
-  it('keeps Undo/Rewind inert and updates labels without dispatching', () => {
+  it('delegates enabled Undo/Rewind to the store and updates labels without dispatching', () => {
     const store = createGameStore(requireLevel('L1'));
     const controller = createController({ store });
     const dispatchSpy = vi.spyOn(store, 'dispatch');
@@ -448,6 +448,99 @@ describe('controller Stage 5 Swap/Ward, Gale drag, guards (T4)', () => {
     expect(controller.setLabels(true)).toBeUndefined();
     expect(controller.getViewModel().labels).toBe(true);
     expect(dispatchSpy).not.toHaveBeenCalled();
+    expect(controller.getViewModel().undo).toMatchObject({
+      available: false,
+      disabled: true,
+      label: 'Undo',
+      reason: 'No actions to undo this turn.',
+    });
+    expect(controller.getViewModel().rewind).toMatchObject({
+      available: false,
+      disabled: true,
+      charges: 2,
+      rewindsUsed: 0,
+      label: 'Rewind 2',
+      reason: 'No completed turn to rewind to.',
+    });
+  });
+
+  it('undoes stored actions, clears targeting/drag, and restores exact state and preview', () => {
+    const store = createGameStore(requireLevel('L1'));
+    const controller = createController({ store });
+    const initial = store.getState();
+    const initialPreview = store.getPreview();
+
+    expect(controller.tapTile({ x: 2, y: 1 })).toBe(true);
+    expect(controller.getViewModel().undo.available).toBe(true);
+    expect(controller.getViewModel().undo.accessibleLabel).toBe(
+      'Undo last action',
+    );
+    // Enter Gale direction targeting and drag state; Undo must clear both.
+    expect(controller.selectSpell('Gale')).toBe(true);
+    expect(controller.tapTile({ x: 2, y: 2 })).toBe(true);
+    expect(controller.startGaleDrag({ x: 2, y: 2 })).toBe(true);
+    expect(controller.getState().galeDrag.active).toBe(true);
+
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
+    expect(controller.undo()).toBe(true);
+    expect(store.getState()).toEqual(initial);
+    expect(store.getPreview()).toEqual(initialPreview);
+    expect(controller.getState().targeting).toBeNull();
+    expect(controller.getState().galeDrag.active).toBe(false);
+    expect(controller.getViewModel().undo.disabled).toBe(true);
+    expect(controller.getViewModel().undo.reason).toBe(
+      'No actions to undo this turn.',
+    );
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
+  it('rewinds to the previous turn during Player Phase and from Defeat', () => {
+    const store = createGameStore(requireLevel('L1'));
+    const controller = createController({ store });
+    const initial = store.getState();
+
+    expect(controller.selectSpell('Bolt')).toBe(true);
+    expect(controller.tapTile({ x: 4, y: 1 })).toBe(true);
+    expect(controller.endTurn()?.ok).toBe(true);
+    expect(store.getState().turn).toBe(2);
+    expect(controller.getViewModel().rewind).toMatchObject({
+      available: true,
+      disabled: false,
+      charges: 2,
+      label: 'Rewind 2',
+    });
+    expect(controller.getViewModel().rewind.accessibleLabel).toContain(
+      'restore the previous turn',
+    );
+
+    expect(controller.selectSpell('Gale')).toBe(true);
+    expect(controller.rewind()).toBe(true);
+    expect(store.getState()).toEqual(initial);
+    expect(controller.getState().targeting).toBeNull();
+    expect(controller.getViewModel().rewind).toMatchObject({
+      available: false,
+      disabled: true,
+      charges: 1,
+      rewindsUsed: 1,
+      label: 'Rewind 1',
+      reason: 'No completed turn to rewind to.',
+    });
+    expect(controller.getViewModel().victory.rewinds).toBe(1);
+
+    // Defeat-screen rewind is allowed while charges remain.
+    const defeatStore = createGameStore(requireLevel('L1'));
+    const defeatController = createController({ store: defeatStore });
+    let guard = 0;
+    while (!defeatStore.getState().lost && guard < 10) {
+      defeatController.endTurn();
+      guard += 1;
+    }
+    expect(defeatStore.getState().lost).toBe(true);
+    expect(defeatController.getViewModel().rewind.available).toBe(true);
+    expect(defeatController.rewind()).toBe(true);
+    expect(defeatStore.getState().lost).toBe(false);
+    expect(defeatStore.getRewindCharges()).toBe(1);
+    expect(defeatStore.getRewindsUsed()).toBe(1);
   });
 
   it('locks drag and Undo/Rewind guards on terminal victory', () => {

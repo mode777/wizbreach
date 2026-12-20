@@ -524,3 +524,117 @@ describe('view model Stage 5 spells, targets, trajectory, labels, share (T3)', (
     expect(wizard?.showLabel).toBe(false);
   });
 });
+
+describe('view model Undo/Rewind and attempt rewinds (T1–T2)', () => {
+  it('exposes availability, disabled reasons, and charge labels', () => {
+    const state = levelToGameState(L1);
+    const initial = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+    });
+    expect(initial.undo).toMatchObject({
+      available: false,
+      disabled: true,
+      depth: 0,
+      label: 'Undo',
+      reason: 'No actions to undo this turn.',
+    });
+    expect(initial.undo.accessibleLabel).toContain('No actions to undo');
+    expect(initial.rewind).toMatchObject({
+      available: false,
+      disabled: true,
+      charges: 2,
+      rewindsUsed: 0,
+      label: 'Rewind 2',
+      reason: 'No completed turn to rewind to.',
+    });
+
+    const active = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      undoAvailable: true,
+      undoDepth: 1,
+      rewindAvailable: true,
+      rewindCharges: 1,
+      rewindsUsed: 1,
+    });
+    expect(active.undo).toMatchObject({
+      available: true,
+      disabled: false,
+      depth: 1,
+      accessibleLabel: 'Undo last action',
+    });
+    expect(active.rewind).toMatchObject({
+      available: true,
+      disabled: false,
+      charges: 1,
+      rewindsUsed: 1,
+      label: 'Rewind 1',
+    });
+    expect(active.rewind.accessibleLabel).toContain('restore the previous turn');
+
+    const exhausted = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      rewindAvailable: false,
+      rewindCharges: 0,
+      rewindsUsed: 2,
+    });
+    expect(exhausted.rewind.disabled).toBe(true);
+    expect(exhausted.rewind.reason).toBe('No Rewind charges remaining.');
+    expect(exhausted.rewind.label).toBe('Rewind 0');
+
+    const lost = makeState({
+      wizards: [{ name: 'Gust', tile: 'C1' }],
+      enemies: [{ id: 'M1', kind: 'Mite', tile: 'D1' }],
+      core: 'E1',
+      coreHp: 0,
+      lost: true,
+    });
+    const lostView = buildViewModel(lost, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      rewindAvailable: true,
+      rewindCharges: 2,
+      rewindsUsed: 0,
+    });
+    expect(lostView.undo.disabled).toBe(true);
+    expect(lostView.rewind.available).toBe(true);
+  });
+
+  it('reports rewinds used in victory stats and the share string', () => {
+    const state = levelToGameState(L1);
+    const bolt = applyAction(state, {
+      type: 'bolt',
+      wizard: 'Gust',
+      target: 'M1',
+    });
+    if (!bolt.ok) {
+      throw new Error('Bolt should be legal');
+    }
+    const end = applyAction(bolt.state, { type: 'endTurn' });
+    if (!end.ok) {
+      throw new Error('End Turn should be legal');
+    }
+    const gale = applyAction(end.state, {
+      type: 'gale',
+      wizard: 'Gust',
+      target: 'M2',
+      direction: 'N',
+    });
+    if (!gale.ok) {
+      throw new Error('Gale should be legal');
+    }
+    const view = buildViewModel(gale.state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      rewindAvailable: false,
+      rewindCharges: 0,
+      rewindsUsed: 2,
+    });
+    expect(view.victory).toMatchObject({
+      rewinds: 2,
+      shareString: 'WIZBREACH L1 ★★★ 2 turns · Core 3/3 · 2 rewinds',
+    });
+  });
+});
