@@ -30,6 +30,7 @@ body {
 body {
   min-height: 100dvh;
   color: var(--ink);
+  overflow-wrap: anywhere;
   background:
     radial-gradient(900px 520px at 12% -8%, rgba(123, 92, 255, 0.35), transparent 62%),
     linear-gradient(160deg, #17112f 0%, var(--bg) 62%);
@@ -64,6 +65,7 @@ body {
 .hud-title-row,
 .hud-status-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
@@ -79,7 +81,8 @@ body {
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 13px;
   color: var(--muted);
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .hud-status-row {
@@ -454,6 +457,48 @@ input {
   font: inherit;
 }
 
+.sr-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+}
+
+button,
+label,
+span,
+p,
+h1,
+h2,
+h3 {
+  overflow-wrap: anywhere;
+}
+
+button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.hud-top,
+.board-panel,
+.hud-controls,
+.squad-strip,
+.spell-tray,
+.bottom-bar,
+.overlay-card,
+.settings-list,
+.setting-row,
+.ledger-content,
+.result-actions,
+.overlay-actions {
+  min-width: 0;
+}
+
 /* Stage 5 portrait application column and in-column overlays */
 #app {
   width: 100%;
@@ -508,15 +553,19 @@ input {
   min-height: 100%;
   display: flex;
   justify-content: center;
-  align-items: center;
+  align-items: flex-start;
   padding: 12px;
   background: rgba(8, 6, 20, 0.72);
   overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
 }
 
 .overlay-card {
   width: 100%;
   max-width: 420px;
+  min-width: 0;
+  margin-block: auto;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -560,6 +609,15 @@ input {
   border-color: var(--teal);
 }
 
+.settings-header,
+.ledger-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .pause-title,
 .settings-title,
 .ledger-title,
@@ -572,6 +630,7 @@ input {
 
 .pause-actions {
   flex-direction: column;
+  flex-wrap: wrap;
 }
 
 .hud-top-actions {
@@ -1079,12 +1138,31 @@ input {
   color: var(--muted);
 }
 
+/* Motion defaults (opacity crossfades; no layout movement). */
+.board-stage,
+.overlay-card,
+.hud-top,
+.hud-controls {
+  transition: opacity 150ms ease;
+}
+
+/* Reduced Motion keeps opacity crossfades but suppresses slides/transforms
+   and screen shake in both the persisted setting class and media query. */
 .is-reduced-motion *,
 .is-reduced-motion *::before,
 .is-reduced-motion *::after {
   animation: none !important;
-  transition: none !important;
+  transition: opacity 150ms linear !important;
+  transition-property: opacity !important;
+  transition-duration: 150ms !important;
   scroll-behavior: auto !important;
+}
+
+.is-reduced-motion .board-stage,
+.is-reduced-motion .overlay-card,
+.is-reduced-motion .hud-top,
+.is-reduced-motion .hud-controls {
+  transform: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1092,8 +1170,74 @@ input {
   *::before,
   *::after {
     animation: none !important;
-    transition: none !important;
+    transition: opacity 150ms linear !important;
+    transition-property: opacity !important;
+    transition-duration: 150ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .board-stage,
+  .overlay-card,
+  .hud-top,
+  .hud-controls {
+    transform: none !important;
+  }
+}
+
+/* Responsive guards for 360x640, 390x844, 412x915, 768x1024, 1280x800 and
+   200% text reflow: centered capped columns, wrapping bars/cards, scrollable
+   overlays, no horizontal overflow or fixed-height text clipping. */
+.app-column,
+.game,
+.level-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 412px) {
+  .game,
+  .level-select {
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .spell-tray {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .app-column {
+    max-width: 560px;
+  }
+
+  .game {
+    max-width: 480px;
+    margin-inline: auto;
+  }
+
+  .level-select {
+    max-width: 520px;
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 1280px) {
+  .app-column {
+    max-width: 600px;
+  }
+
+  .game {
+    max-width: 480px;
+  }
+}
+
+@media (max-height: 700px) {
+  .app-column,
+  .view-host {
+    min-height: 100dvh;
+    height: auto;
+    overflow-y: auto;
   }
 }
 

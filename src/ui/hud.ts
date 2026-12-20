@@ -38,7 +38,10 @@ export interface HudView {
   readonly canvas: HTMLCanvasElement;
   readonly boardStage: HTMLElement;
   readonly tutorialHost: HTMLElement;
+  readonly liveRegion: HTMLElement;
+  readonly alertRegion: HTMLElement;
   readonly render: (view: GameViewModel, layout?: IsoLayout) => void;
+  readonly announce: (message: string, politeness?: 'polite' | 'assertive') => void;
   readonly destroy: () => void;
 }
 
@@ -157,6 +160,16 @@ export function mountHud(
   const status = makeElement(doc, 'p', 'hud-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
+  const liveRegion = makeElement(doc, 'p', 'hud-live-region sr-live');
+  liveRegion.setAttribute('role', 'status');
+  liveRegion.setAttribute('aria-live', 'polite');
+  liveRegion.setAttribute('aria-atomic', 'true');
+  liveRegion.dataset.live = 'polite';
+  const alertRegion = makeElement(doc, 'p', 'hud-alert-region sr-live');
+  alertRegion.setAttribute('role', 'alert');
+  alertRegion.setAttribute('aria-live', 'assertive');
+  alertRegion.setAttribute('aria-atomic', 'true');
+  alertRegion.dataset.live = 'assertive';
   const topActions = makeElement(doc, 'div', 'hud-top-actions');
   const helpButton = makeElement(doc, 'button', 'hud-help-btn');
   helpButton.type = 'button';
@@ -181,7 +194,7 @@ export function mountHud(
     }
   });
   topActions.append(helpButton, pauseButton);
-  top.append(titleRow, statusRow, topActions, status);
+  top.append(titleRow, statusRow, topActions, status, liveRegion, alertRegion);
 
   // Board panel
   const boardPanel = makeElement(doc, 'section', 'board-panel');
@@ -192,6 +205,8 @@ export function mountHud(
   canvas.style.width = '100%';
   canvas.style.height = 'auto';
   canvas.style.display = 'block';
+  const boardSummary = makeElement(doc, 'p', 'board-summary sr-live');
+  boardSummary.setAttribute('aria-live', 'off');
   const directionOverlay = makeElement(doc, 'div', 'direction-overlay');
   directionOverlay.style.position = 'absolute';
   directionOverlay.style.inset = '0';
@@ -248,7 +263,7 @@ export function mountHud(
   const intentList = makeElement(doc, 'ol', 'intent-list');
   previewBody.append(intentList);
   previewPanel.append(previewHeader, previewBody);
-  boardPanel.append(boardStage, previewPanel);
+  boardPanel.append(boardStage, boardSummary, previewPanel);
 
   let previewOpen = false;
   const syncPreviewDrawer = (): void => {
@@ -311,6 +326,9 @@ export function mountHud(
   root.append(top, boardPanel, controls);
   container.replaceChildren(root);
 
+  let customLiveAnnouncement = false;
+  let customAlertAnnouncement = false;
+
   const render = (
     view: GameViewModel,
     layout: IsoLayout = baselineIsoLayout(),
@@ -340,9 +358,32 @@ export function mountHud(
     previewHandle.disabled = locked;
     previewHandle.setAttribute('aria-disabled', String(locked));
 
-    const canvasLabel = `5 by 5 isometric tactical board. ${view.statusLabel}.`;
+    const enemySummary =
+      view.entities
+        .filter((entity) => entity.kind === 'enemy')
+        .map(
+          (entity) =>
+            `${entity.idLabel ?? entity.name} ${entity.enemyKind ?? ''} HP ${entity.hp ?? 0}/${entity.maxHp ?? 0}`,
+        )
+        .join(', ') || 'none';
+    const intentSummary =
+      view.intentList
+        .map((intent) => `${intent.enemyId} ${intent.label}`)
+        .join(', ') || 'none';
+    const canvasLabel = `5 by 5 isometric tactical board. ${view.statusLabel}. ${view.turnLabel}. Core ${view.core.hp} of ${view.core.max}. Enemies: ${enemySummary}. Preview: ${intentSummary}.`;
     canvas.setAttribute('aria-label', canvasLabel);
+    boardSummary.textContent = canvasLabel;
     canvas.style.aspectRatio = `${layout.canvasWidth} / ${layout.canvasHeight}`;
+    if (!customLiveAnnouncement) {
+      liveRegion.textContent = `${view.turnLabel}. Core ${view.core.hp} of ${view.core.max}. Preview Core minus ${view.endTurn.totalCoreDamage}${view.endTurn.lethal ? ', lethal' : ''}. ${view.statusLabel}.`;
+    }
+    if (!customAlertAnnouncement) {
+      alertRegion.textContent = view.victory.won
+        ? 'Victory'
+        : view.victory.lost
+          ? 'Defeat'
+          : '';
+    }
 
     // Squad chips (current squad only)
     squadStrip.replaceChildren();
@@ -537,12 +578,29 @@ export function mountHud(
     }
   };
 
+  const announce = (
+    message: string,
+    politeness: 'polite' | 'assertive' = 'polite',
+  ): void => {
+    if (politeness === 'assertive') {
+      customAlertAnnouncement = true;
+      alertRegion.textContent = '';
+      alertRegion.textContent = message;
+      return;
+    }
+    customLiveAnnouncement = true;
+    liveRegion.textContent = message;
+  };
+
   return {
     root,
     canvas,
     boardStage,
     tutorialHost,
+    liveRegion,
+    alertRegion,
     render,
+    announce,
     destroy: () => {
       root.remove();
     },

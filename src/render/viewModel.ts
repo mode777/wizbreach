@@ -53,6 +53,8 @@ export interface ViewSelection {
   readonly targeting: TargetingMode | null;
   readonly galePreviewDirection?: Direction | null;
   readonly labels?: boolean;
+  readonly revealLabels?: boolean;
+  readonly revealedEnemyIds?: readonly string[];
   readonly undoAvailable?: boolean;
   readonly rewindAvailable?: boolean;
   readonly rewindCharges?: number;
@@ -748,6 +750,8 @@ function buildEntities(
   state: GameState,
   selectedWizard: string | null,
   labels: boolean,
+  revealLabels: boolean,
+  revealedEnemyIds: readonly string[],
 ): readonly BoardEntityView[] {
   const entities: BoardEntityView[] = [];
   for (const name of state.squad) {
@@ -775,6 +779,8 @@ function buildEntities(
     });
   }
   for (const enemy of state.enemies) {
+    const revealed =
+      revealLabels || revealedEnemyIds.includes(enemy.id);
     entities.push({
       id: enemy.id,
       kind: 'enemy',
@@ -790,7 +796,7 @@ function buildEntities(
       cast: null,
       actionsRemaining: 0,
       idLabel: enemy.id,
-      showLabel: labels,
+      showLabel: labels || revealed,
     });
   }
   return entities;
@@ -1059,6 +1065,8 @@ export function buildViewModel(
     (_, index) => index < state.coreHp,
   );
   const labels = view.labels === true;
+  const revealLabels = view.revealLabels === true;
+  const revealedEnemyIds = view.revealedEnemyIds ?? [];
   const galePreviewDirection = view.galePreviewDirection ?? null;
   const targeting = buildTargeting(
     state,
@@ -1089,7 +1097,13 @@ export function buildViewModel(
     selectedWizard,
     squad: buildSquad(state, selectedWizard),
     spells,
-    entities: buildEntities(state, selectedWizard, labels),
+    entities: buildEntities(
+      state,
+      selectedWizard,
+      labels,
+      revealLabels,
+      revealedEnemyIds,
+    ),
     legalMoves: legalMoveTiles(state, selectedWizard),
     targeting,
     galeTrajectory: targeting.trajectory,

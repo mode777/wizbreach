@@ -1,3 +1,4 @@
+import { createFocusTrap } from '../a11y/focus';
 import type { Settings, SettingKey } from '../state/session';
 import type { Session } from '../state/session';
 import {
@@ -9,6 +10,8 @@ import {
 /**
  * Pause menu (SCR-PAUSE) and Settings sheet (SCR-SETTINGS) overlays.
  * Overlays are non-destructive: they never touch the game store or storage.
+ * Each dialog moves focus in, traps Tab/Shift+Tab, closes on Escape, and
+ * restores focus to its invoking control.
  */
 
 export interface OverlayView {
@@ -22,6 +25,7 @@ export interface PauseHandlers {
   readonly onOpenSettings: () => void;
   readonly onOpenLedger: () => void;
   readonly onLevelSelect: () => void;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export function mountPauseOverlay(
@@ -76,9 +80,17 @@ export function mountPauseOverlay(
   root.append(card);
   container.append(root);
 
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: handlers.onResume,
+    returnFocusTo: handlers.returnFocusTo ?? null,
+  });
+  trap.activate();
+
   return {
     root,
     destroy: () => {
+      trap.destroy();
       root.remove();
     },
   };
@@ -91,10 +103,13 @@ export interface SettingsOptions {
   readonly session?: Session;
   readonly onChange?: (key: SettingKey, value: boolean) => void;
   readonly onClose: () => void;
+  readonly batterySaver?: boolean;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export interface SettingsView extends OverlayView {
   readonly render: (settings?: Settings) => void;
+  readonly setBatterySaver: (enabled: boolean) => void;
 }
 
 interface SettingRowSpec {
@@ -116,6 +131,7 @@ export function mountSettingsOverlay(
 ): SettingsView {
   const doc = container.ownerDocument;
   const session = options.session;
+  let batterySaver = options.batterySaver === true;
   let currentSettings: Settings = {
     ...(options.settings ?? session?.getSettings() ?? {
       music: true,
@@ -210,7 +226,14 @@ export function mountSettingsOverlay(
       if (!refs) {
         continue;
       }
-      const disabled = spec.key === 'haptics' && reducedMotion;
+      const reasons: string[] = [];
+      if (reducedMotion) {
+        reasons.push('Reduced Motion is on');
+      }
+      if (batterySaver) {
+        reasons.push('battery saver is on');
+      }
+      const disabled = spec.key === 'haptics' && reasons.length > 0;
       const checked = disabled ? false : currentSettings[spec.key];
       refs.button.disabled = disabled;
       refs.button.setAttribute('aria-disabled', String(disabled));
@@ -219,7 +242,7 @@ export function mountSettingsOverlay(
       refs.button.setAttribute(
         'aria-label',
         `${spec.label}, ${checked ? 'on' : 'off'}${
-          disabled ? ', unavailable while Reduced Motion is on' : ''
+          disabled ? `, unavailable while ${reasons.join(' or ')}` : ''
         }`,
       );
       refs.button.setAttribute(
@@ -232,7 +255,7 @@ export function mountSettingsOverlay(
       refs.stateText.textContent = checked ? 'on' : 'off';
       if (disabled) {
         refs.hint.hidden = false;
-        refs.hint.textContent = 'Unavailable while Reduced Motion is on.';
+        refs.hint.textContent = `Unavailable while ${reasons.join(' or ')}.`;
       } else {
         refs.hint.hidden = true;
         refs.hint.textContent = '';
@@ -244,12 +267,26 @@ export function mountSettingsOverlay(
   sheet.append(header, list);
   root.append(sheet);
   container.append(root);
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: options.onClose,
+    returnFocusTo: options.returnFocusTo ?? null,
+  });
+  trap.activate();
   render();
 
   return {
     root,
     render,
+    setBatterySaver: (enabled: boolean) => {
+      if (batterySaver === enabled) {
+        return;
+      }
+      batterySaver = enabled;
+      render();
+    },
     destroy: () => {
+      trap.destroy();
       unsubscribe();
       root.remove();
     },

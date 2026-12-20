@@ -9,7 +9,8 @@
     "test": "vitest run",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build",
+    "check:assets": "node scripts/check-assets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

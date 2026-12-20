@@ -3,6 +3,7 @@ import {
   starGlyphs,
   starSlots,
 } from '../content/reference';
+import { createFocusTrap } from '../a11y/focus';
 import { applyMinTarget, makeButton, makeElement } from './dom';
 import type { OverlayView } from './overlays';
 
@@ -111,6 +112,7 @@ export interface VictoryHandlers {
   readonly onContinue?: () => void;
   readonly onLevelSelect: () => void;
   readonly isFinalLevel?: boolean;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export function mountVictoryCard(
@@ -205,10 +207,17 @@ export function mountVictoryCard(
   );
   root.append(card);
   container.append(root);
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: handlers.onLevelSelect,
+    returnFocusTo: handlers.returnFocusTo ?? null,
+  });
+  trap.activate();
 
   return {
     root,
     destroy: () => {
+      trap.destroy();
       root.remove();
     },
   };
@@ -220,6 +229,7 @@ export interface DefeatHandlers {
   readonly onRetry: () => void;
   readonly onLevelSelect: () => void;
   readonly onRewind?: () => void;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export function mountDefeatCard(
@@ -275,10 +285,17 @@ export function mountDefeatCard(
   card.append(title, subtitle, coreLine, turnLine, actions);
   root.append(card);
   container.append(root);
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: handlers.onLevelSelect,
+    returnFocusTo: handlers.returnFocusTo ?? null,
+  });
+  trap.activate();
 
   return {
     root,
     destroy: () => {
+      trap.destroy();
       root.remove();
     },
   };
@@ -294,6 +311,7 @@ export interface WardSecuredData {
 
 export interface WardSecuredHandlers {
   readonly onLevelSelect: () => void;
+  readonly returnFocusTo?: HTMLElement | null;
 }
 
 export function mountWardSecuredCard(
@@ -366,10 +384,17 @@ export function mountWardSecuredCard(
   card.append(title, total, time, reward, actions);
   root.append(card);
   container.append(root);
+  const trap = createFocusTrap(root, {
+    doc,
+    onEscape: handlers.onLevelSelect,
+    returnFocusTo: handlers.returnFocusTo ?? null,
+  });
+  trap.activate();
 
   return {
     root,
     destroy: () => {
+      trap.destroy();
       root.remove();
     },
   };

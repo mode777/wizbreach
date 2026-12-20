@@ -458,3 +458,65 @@ describe('Rules Ledger overlay (T7)', () => {
     expectNoSideEffects();
   });
 });
+
+describe('Stage 7 Settings battery-saver and haptics (T5)', () => {
+  it('shows an accessible wait-free battery-saver reason, retains stored haptics, and keeps exactly five toggles', async () => {
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.append(root);
+    const canvas = installFakeCanvas();
+    const handle = mountApp(root, {
+      batteryNavigator: {
+        getBattery: async () => ({
+          charging: false,
+          level: 0.1,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }),
+      },
+    });
+    harness = { root, handle, restoreCanvas: canvas.restore };
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    root.querySelector<HTMLButtonElement>('.ls-settings-btn')?.click();
+    expect(handle.getView()).toBe('settings');
+    const toggles = [
+      ...root.querySelectorAll<HTMLButtonElement>('[role="switch"]'),
+    ];
+    expect(toggles).toHaveLength(5);
+    expect(toggles.map((toggle) => toggle.dataset.setting)).toEqual([
+      'music',
+      'sfx',
+      'haptics',
+      'reducedMotion',
+      'labels',
+    ]);
+    const haptics = root.querySelector<HTMLButtonElement>(
+      '[data-setting="haptics"]',
+    );
+    expect(haptics?.disabled).toBe(true);
+    expect(haptics?.getAttribute('aria-disabled')).toBe('true');
+    expect(haptics?.getAttribute('aria-checked')).toBe('false');
+    expect(haptics?.getAttribute('aria-label')).toContain('battery saver');
+    expect(haptics?.getAttribute('aria-describedby')).toBe(
+      'setting-hint-haptics',
+    );
+    const hint = root.querySelector<HTMLElement>('#setting-hint-haptics');
+    expect(hint?.hidden).toBe(false);
+    expect(hint?.textContent).toContain('battery saver');
+    expect(handle.session.getSetting('haptics')).toBe(true);
+    haptics?.click();
+    expect(handle.session.getSetting('haptics')).toBe(true);
+
+    // Music and SFX remain independent toggles.
+    root.querySelector<HTMLButtonElement>('[data-setting="music"]')?.click();
+    expect(handle.session.getSetting('music')).toBe(false);
+    expect(handle.session.getSetting('sfx')).toBe(true);
+    root.querySelector<HTMLButtonElement>('[data-setting="sfx"]')?.click();
+    expect(handle.session.getSetting('sfx')).toBe(false);
+
+    root.querySelector<HTMLButtonElement>('.settings-close-btn')?.click();
+    expect(handle.getView()).toBe('levelSelect');
+    expectNoSideEffects();
+  });
+});
