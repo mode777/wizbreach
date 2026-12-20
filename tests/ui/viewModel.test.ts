@@ -8,12 +8,16 @@ import {
 } from '../../src/rules/geometry';
 import { preview } from '../../src/rules/preview';
 import {
+  buildGaleTrajectory,
   buildIntents,
   buildViewModel,
   legalMoveTiles,
+  legalSwapTargets,
+  legalWardTiles,
   type SpellCardView,
 } from '../../src/render/viewModel';
-import type { GameState } from '../../src/rules/types';
+import { SPELL_REFERENCE } from '../../src/content/reference';
+import type { GameState, Spell } from '../../src/rules/types';
 import { makeState } from '../rules/fixtures';
 
 const L1 = requireLevel('L1');
@@ -28,7 +32,7 @@ function build(
 
 function spell(
   cards: readonly SpellCardView[],
-  name: 'Bolt' | 'Gale',
+  name: Spell,
 ): SpellCardView {
   const card = cards.find((item) => item.spell === name);
   if (!card) {
@@ -276,6 +280,247 @@ describe('view model board entities and stars (T2)', () => {
       starsAccessibleLabel: '3 of 3 stars',
       turnSummary: 'Turn 2 / Par 2',
       coreSummary: 'Core 3/3',
+      starsText: '3 of 3',
+      shareString: 'WIZBREACH L1 ★★★ 2 turns · Core 3/3 · 0 rewinds',
+      rewinds: 0,
     });
+  });
+});
+
+describe('view model Stage 5 spells, targets, trajectory, labels, share (T3)', () => {
+  it('exposes Bolt plus each selected wizard signature with shared tooltips', () => {
+    const l3 = levelToGameState(requireLevel('L3'));
+    const gust = build(l3, 'Gust');
+    expect(gust.spells.map((card) => card.spell)).toEqual(['Bolt', 'Gale']);
+    const slipp = build(l3, 'Slipp');
+    expect(slipp.spells.map((card) => card.spell)).toEqual(['Bolt', 'Swap']);
+    const bram = build(l3, 'Bram');
+    expect(bram.spells.map((card) => card.spell)).toEqual(['Bolt', 'Ward']);
+
+    for (const view of [gust, slipp, bram]) {
+      for (const card of view.spells) {
+        expect(card.tooltip).toBe(SPELL_REFERENCE[card.spell].tooltip);
+        expect(card.range).toBe('≤3');
+        expect(card.description.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('derives Swap legal targets from living in-range units other than Slipp', () => {
+    const l2 = levelToGameState(requireLevel('L2'));
+    const targets = legalSwapTargets(l2, 'Slipp');
+    expect(targets).toEqual(['S1', 'M1', 'M2']);
+    expect(targets).not.toContain('Slipp');
+    expect(targets).not.toContain('Gust');
+    const view = build(l2, 'Slipp');
+    const swap = spell(view.spells, 'Swap');
+    expect(swap.legalTargets).toEqual(targets);
+    expect(swap.available).toBe(true);
+
+    const swapView = build(l2, 'Slipp', { kind: 'swap', wizard: 'Slipp' });
+    expect(swapView.targeting.kind).toBe('swap');
+    expect(swapView.targeting.legalTargets).toEqual(targets);
+    expect(swapView.targeting.legalTargetCoords).toHaveLength(3);
+
+    const isolated = makeState({
+      wizards: [{ name: 'Slipp', tile: 'A1' }],
+      enemies: [{ id: 'S1', kind: 'Spitter', tile: 'E5' }],
+      core: 'E1',
+    });
+    expect(legalSwapTargets(isolated, 'Slipp')).toEqual([]);
+    const isolatedCard = build(isolated, 'Slipp').spells.find(
+      (card) => card.spell === 'Swap',
+    );
+    expect(isolatedCard?.disabled).toBe(true);
+    expect(isolatedCard?.reason).toBe('No legal target.');
+  });
+
+  it('derives Ward legal tiles as empty Floor tiles within range 3', () => {
+    const l3 = levelToGameState(requireLevel('L3'));
+    const tiles = legalWardTiles(l3, 'Bram');
+    const tileNames = tiles.map(formatCoord);
+    expect(tileNames).toContain('E4');
+    expect(tileNames).toContain('C2');
+    expect(tileNames).not.toContain('B4'); // Bram's tile
+    expect(tileNames).not.toContain('A4'); // permanent wall
+    expect(tileNames).not.toContain('D5'); // Rift
+    expect(tileNames).not.toContain('E1'); // Core
+    expect(tileNames).not.toContain('C4'); // enemy B1
+    expect(tileNames).not.toContain('A2'); // wizard Gust
+    for (const tile of tiles) {
+      expect(
+        Math.abs(tile.x - 2) + Math.abs(tile.y - 4),
+      ).toBeLessThanOrEqual(3);
+    }
+
+    const view = build(l3, 'Bram');
+    const ward = view.spells.find((card) => card.spell === 'Ward');
+    expect(ward?.legalTiles).toEqual(tiles);
+    expect(ward?.legalTargets).toEqual(tileNames);
+
+    const wardView = build(l3, 'Bram', { kind: 'ward', wizard: 'Bram' });
+    expect(wardView.targeting.kind).toBe('ward');
+    expect(wardView.targeting.legalTiles).toEqual(tiles);
+    expect(wardView.targeting.legalTargetCoords).toEqual(tiles);
+  });
+
+  it('disables Swap/Ward after a cast with an explicit reason', () => {
+    const l2 = levelToGameState(requireLevel('L2'));
+    const swapped = applyAction(l2, {
+      type: 'swap',
+      wizard: 'Slipp',
+      target: 'S1',
+    });
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) {
+      return;
+    }
+    const slipp = build(swapped.state, 'Slipp');
+    const swap = slipp.spells.find((card) => card.spell === 'Swap');
+    expect(swap?.disabled).toBe(true);
+    expect(swap?.reason).toBe('Already cast this turn.');
+
+    const l3 = levelToGameState(requireLevel('L3'));
+    const warded = applyAction(l3, {
+      type: 'ward',
+      wizard: 'Bram',
+      tile: parseCoord('E4'),
+    });
+    expect(warded.ok).toBe(true);
+    if (!warded.ok) {
+      return;
+    }
+    const bram = build(warded.state, 'Bram');
+    const ward = bram.spells.find((card) => card.spell === 'Ward');
+    expect(ward?.disabled).toBe(true);
+    expect(ward?.reason).toBe('Already cast this turn.');
+  });
+
+  it('builds Gale trial trajectories with path, stopping, collision/damage, and Rift markers', () => {
+    const l1 = levelToGameState(requireLevel('L1'));
+    const collision = buildGaleTrajectory(l1, 'Gust', 'M2', 'N');
+    expect(collision).not.toBeNull();
+    if (!collision) {
+      return;
+    }
+    expect(collision.legal).toBe(true);
+    expect(collision.collision).toBe('unit');
+    expect(collision.damage).toBe(1);
+    expect(collision.destroyed).toBe(true);
+    expect(collision.path).toEqual([]);
+    expect(collision.stoppingPoint).toEqual({ x: 2, y: 2 });
+    expect(collision.collisionCoord).toEqual({ x: 2, y: 3 });
+    expect(collision.collisionLabel).toBe('Collision −1');
+    expect(
+      collision.markers.some(
+        (marker) =>
+          marker.kind === 'collision' &&
+          marker.coord.x === 2 &&
+          marker.coord.y === 3 &&
+          marker.label === 'Collision −1',
+      ),
+    ).toBe(true);
+
+    const riftState = makeState({
+      wizards: [{ name: 'Gust', tile: 'A2' }],
+      enemies: [{ id: 'M1', kind: 'Mite', tile: 'C2' }],
+      rifts: ['C4'],
+      core: 'E1',
+    });
+    const rift = buildGaleTrajectory(riftState, 'Gust', 'M1', 'N');
+    expect(rift).not.toBeNull();
+    if (!rift) {
+      return;
+    }
+    expect(rift.legal).toBe(true);
+    expect(rift.path).toEqual([{ x: 3, y: 3 }]);
+    expect(rift.collision).toBe('rift');
+    expect(rift.rift).toBe(true);
+    expect(rift.destroyed).toBe(true);
+    expect(rift.collisionCoord).toEqual({ x: 3, y: 4 });
+    expect(rift.markers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          coord: { x: 3, y: 3 },
+          kind: 'path',
+        }),
+        expect.objectContaining({
+          coord: { x: 3, y: 4 },
+          kind: 'rift',
+          label: 'Rift',
+        }),
+        expect.objectContaining({
+          coord: { x: 3, y: 3 },
+          kind: 'stop',
+          label: null,
+        }),
+      ]),
+    );
+
+    const illegal = buildGaleTrajectory(l1, 'Gust', 'M3', 'N');
+    // M3 is at B3, 3 tiles from Gust C1, so the cast itself is legal.
+    expect(illegal?.legal).toBe(true);
+    const outOfRange = makeState({
+      wizards: [{ name: 'Gust', tile: 'A1' }],
+      enemies: [{ id: 'M1', kind: 'Mite', tile: 'E5' }],
+      core: 'C3',
+    });
+    const rejected = buildGaleTrajectory(outOfRange, 'Gust', 'M1', 'N');
+    expect(rejected?.legal).toBe(false);
+    expect(rejected?.markers).toEqual([]);
+
+    const view = buildViewModel(l1, L1, {
+      selectedWizard: 'Gust',
+      targeting: {
+        kind: 'gale-direction',
+        wizard: 'Gust',
+        targetId: 'M2',
+      },
+      galePreviewDirection: 'N',
+    });
+    expect(view.galeTrajectory?.collision).toBe('unit');
+    expect(view.targeting.trajectory?.damage).toBe(1);
+  });
+
+  it('labels preview intents with exact SPIT/BLOCKED labels and total', () => {
+    const state = makeState({
+      wizards: [{ name: 'Gust', tile: 'C3' }],
+      enemies: [
+        { id: 'S1', kind: 'Spitter', tile: 'E5' },
+        { id: 'S2', kind: 'Spitter', tile: 'A2' },
+      ],
+      core: 'E1',
+    });
+    const view = build(state, 'Gust');
+    expect(view.intentList.map((intent) => intent.label)).toEqual([
+      'SPIT Core −1',
+      'BLOCKED',
+    ]);
+    expect(view.endTurn.totalCoreDamage).toBe(1);
+    expect(view.endTurn.label).toBe('End Turn · Core −1');
+  });
+
+  it('exposes Labels flag and enemy ID label data', () => {
+    const state = levelToGameState(L1);
+    const off = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+    });
+    expect(off.labels).toBe(false);
+    const miteOff = off.entities.find((entity) => entity.id === 'M1');
+    expect(miteOff?.idLabel).toBe('M1');
+    expect(miteOff?.showLabel).toBe(false);
+
+    const on = buildViewModel(state, L1, {
+      selectedWizard: 'Gust',
+      targeting: null,
+      labels: true,
+    });
+    expect(on.labels).toBe(true);
+    const miteOn = on.entities.find((entity) => entity.id === 'M1');
+    expect(miteOn?.showLabel).toBe(true);
+    const wizard = on.entities.find((entity) => entity.id === 'Gust');
+    expect(wizard?.idLabel).toBeNull();
+    expect(wizard?.showLabel).toBe(false);
   });
 });

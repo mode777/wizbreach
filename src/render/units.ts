@@ -6,6 +6,7 @@ import {
 } from './iso';
 import { BOARD_COLORS } from './theme';
 import type { BoardEntityView, GameViewModel, IntentView } from './viewModel';
+import type { GaleTrajectoryView } from './viewModel';
 
 function fillPolygon(
   ctx: CanvasRenderingContext2D,
@@ -379,6 +380,106 @@ function drawEnemy(
   ctx.restore();
 }
 
+function drawEnemyIdLabel(
+  ctx: CanvasRenderingContext2D,
+  layout: IsoLayout,
+  center: Point,
+  idLabel: string,
+): void {
+  const width = Math.max(20, idLabel.length * 6 + 8);
+  const height = 14;
+  const x = Math.min(
+    Math.max(center.x - width / 2, 2),
+    layout.canvasWidth - width - 2,
+  );
+  const y = Math.max(2, center.y - 52);
+  ctx.save();
+  ctx.fillStyle = BOARD_COLORS.labelBg;
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = BOARD_COLORS.enemyLight;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, width, height);
+  ctx.fillStyle = BOARD_COLORS.ivory;
+  ctx.font = 'bold 9px "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(idLabel, x + width / 2, y + height / 2 + 0.5);
+  ctx.restore();
+}
+
+export function drawGaleTrajectory(
+  ctx: CanvasRenderingContext2D,
+  layout: IsoLayout,
+  view: GameViewModel,
+  trajectory: GaleTrajectoryView,
+): void {
+  if (!trajectory.legal) {
+    return;
+  }
+  const targetEntity = view.entities.find(
+    (entity) => entity.kind === 'enemy' && entity.id === trajectory.targetId,
+  );
+  const origin = targetEntity ? tileCenter(layout, targetEntity.coord) : null;
+  let previous = origin;
+  for (const coord of trajectory.path) {
+    const center = tileCenter(layout, coord);
+    if (previous && previous.x >= 0 && previous.y >= 0) {
+      drawDottedLine(ctx, previous, center, BOARD_COLORS.trajectory);
+    }
+    drawDiamond(
+      ctx,
+      layout,
+      coord,
+      BOARD_COLORS.trajectorySoft,
+      BOARD_COLORS.trajectory,
+      1.8,
+      0.72,
+    );
+    previous = center;
+  }
+  for (const marker of trajectory.markers) {
+    const center = tileCenter(layout, marker.coord);
+    if (marker.kind === 'collision') {
+      drawTileRing(ctx, layout, marker.coord, BOARD_COLORS.danger, 2.4, 0.78);
+    } else if (marker.kind === 'rift') {
+      drawTileRing(
+        ctx,
+        layout,
+        marker.coord,
+        BOARD_COLORS.riftGlow,
+        2.6,
+        0.82,
+      );
+      drawDiamond(
+        ctx,
+        layout,
+        marker.coord,
+        'rgba(139, 92, 246, 0.28)',
+        BOARD_COLORS.riftGlow,
+        1.8,
+        0.6,
+      );
+    } else if (marker.kind === 'stop') {
+      drawTileRing(ctx, layout, marker.coord, BOARD_COLORS.gold, 2.4, 0.7);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = BOARD_COLORS.gold;
+      ctx.fill();
+      ctx.restore();
+    }
+    if (marker.label) {
+      ctx.save();
+      ctx.fillStyle = BOARD_COLORS.ivory;
+      ctx.font = 'bold 9px "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(marker.label, center.x, center.y - 22);
+      ctx.restore();
+    }
+  }
+}
+
 export function drawHighlights(
   ctx: CanvasRenderingContext2D,
   layout: IsoLayout,
@@ -412,16 +513,37 @@ export function drawHighlights(
     drawTileRing(ctx, layout, coord, BOARD_COLORS.teal, 1.2, 0.58, true);
   }
 
+  const targetStyle =
+    view.targeting.kind === 'ward'
+      ? {
+          fill: 'rgba(52, 211, 153, 0.22)',
+          stroke: BOARD_COLORS.wardLight,
+          ring: BOARD_COLORS.wardMid,
+        }
+      : view.targeting.kind === 'swap'
+        ? {
+            fill: BOARD_COLORS.goldSoft,
+            stroke: BOARD_COLORS.gold,
+            ring: BOARD_COLORS.gold,
+          }
+        : {
+            fill: BOARD_COLORS.dangerSoft,
+            stroke: BOARD_COLORS.dangerLight,
+            ring: BOARD_COLORS.danger,
+          };
   for (const coord of view.targeting.legalTargetCoords) {
     drawDiamond(
       ctx,
       layout,
       coord,
-      BOARD_COLORS.dangerSoft,
-      BOARD_COLORS.dangerLight,
+      targetStyle.fill,
+      targetStyle.stroke,
       2,
       0.82,
     );
+    if (view.targeting.kind === 'ward') {
+      drawTileRing(ctx, layout, coord, targetStyle.ring, 1.2, 0.56, true);
+    }
   }
   if (view.targeting.targetCoord) {
     drawTileRing(
@@ -434,12 +556,16 @@ export function drawHighlights(
       false,
     );
   }
+  if (view.targeting.trajectory) {
+    drawGaleTrajectory(ctx, layout, view, view.targeting.trajectory);
+  }
 }
 
 export function drawUnits(
   ctx: CanvasRenderingContext2D,
   layout: IsoLayout,
   view: GameViewModel,
+  showLabels: boolean = view.labels,
 ): void {
   const entities = [...view.entities].sort((a, b) => {
     const depth =
@@ -462,6 +588,9 @@ export function drawUnits(
         view.targeting.legalTargets.includes(entity.id) ||
         view.targeting.targetId === entity.id;
       drawEnemy(ctx, center, entity, targeted);
+      if (showLabels && entity.idLabel) {
+        drawEnemyIdLabel(ctx, layout, center, entity.idLabel);
+      }
     }
   }
 }

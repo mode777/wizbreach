@@ -19,11 +19,17 @@ dependency-free Python reference engine in `tools/` that verifies the rules and
 all five 3★ walkthroughs, a pure TypeScript rules engine in `src/rules/`
 (R1 rules, R2 preview contract, R5 star evaluation), canonical L1–L5 JSON level
 content in `src/content/` with GDD §10.3 validation, walkthrough parsing/replay,
-and oracle-parity tests, and a TypeScript + Vite browser app that launches
-directly into the minimal playable L1 “First Spark” slice with a plain Canvas2D
-isometric board and tap-only HUD/controller. Undo/Rewind/Retry, L2–L5 UI, full
-UX overlays/onboarding/ledger/settings, persistence, audio/VFX, and PWA remain
-deferred.
+oracle-parity tests, and shared GDD-derived reference copy, plus a TypeScript +
+Vite browser app implementing the Stage 5 UX layer: launches into Level Select,
+plays L1–L5 through tap/optional-drag DOM/canvas UI, and renders the full
+UX views/overlays (Pause, Settings, Rules Ledger, first-time enemy cards,
+coach marks/quips, Victory, Defeat, Ward Secured) with a plain Canvas2D
+isometric board. Progression, stars, unlocks, onboarding flags, and settings are
+session-only in memory. Undo/Rewind controls render disabled/inert (history/
+charge semantics deferred to Stage 6); Gilded Ward status is displayed from
+session stars but palette application is deferred; persistence, audio/VFX/
+reduced-motion runtime effects, haptics, and PWA remain deferred to later
+stages.
 
 **v1 scope:** 5 handcrafted levels, 3 wizards, 4 spells, 3 enemy types,
 15 stars, Undo/Rewind, portrait browser UX, static PWA with no backend.
@@ -32,11 +38,12 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
 
 ## Stack and layout
 
-- **Minimal L1 browser slice:** strict TypeScript + Vite with ESLint +
+- **Stage 5 browser app:** strict TypeScript + Vite with ESLint +
   typescript-eslint and Vitest/jsdom. Files:
   - `index.html` — `#app` mount point, inline data-URI favicon, module entry.
-  - `src/main.ts`, `src/styles.css` — composition root launching L1 directly
-    into `#app` and 360×640 portrait layout; `src/shell.ts` remains a legacy
+  - `src/main.ts`, `src/ui/app.ts`, `src/styles.css` — composition root
+    mounting the Stage 5 app into `#app` (Level Select boot, view-state machine,
+    360×640 portrait column/in-column overlays); `src/shell.ts` remains a legacy
     static shell test fixture unused by `main.ts`.
   - `src/rules/` — pure, immutable, DOM-free TypeScript rules engine:
     `types.ts`, `geometry.ts`, `push.ts`, `spells.ts`, `enemyPhase.ts`,
@@ -44,35 +51,51 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
     imports only modules inside `src/rules/`.
   - `src/content/` — canonical L1–L5 JSON under `levels/` plus shared
     `types.ts`, `validate.ts` (GDD §10.3 schema/ID validation), `walkthrough.ts`
-    (`M/B/G/X/W/E` parser), and `levels.ts` (load-time validation, ordered
-    `LEVELS`/lookup helpers, `levelToGameState`). Wired into a Vite build-start
-    validation hook in `vite.config.ts`; the L1 slice loads `requireLevel('L1')`
-    through the state store.
-  - `src/state/store.ts` — minimal immutable store dispatching through
+    (`M/B/G/X/W/E` parser), `levels.ts` (load-time validation, ordered
+    `LEVELS`/lookup helpers, `levelToGameState`), and pure `reference.ts`
+    (GDD-derived spell/enemy cards, ledger tabs, coach marks, Level Select
+    hints, enemy-card copy, exact share-string formatter). Wired into a Vite
+    build-start validation hook in `vite.config.ts`.
+  - `src/state/store.ts` — immutable per-level snapshot store dispatching through
     `applyAction`, exposing state/preview/events, locking on terminal state; no
-    Undo/Rewind/Retry, persistence, or `localStorage`.
+    Undo/Rewind/history or persistence.
+  - `src/state/session.ts` — in-memory Stage 5 session store: L1 unlock
+    progression, best stars, five settings, seen-enemy/coach flags, injectable
+    clock/elapsed time, subscribe/notify; no `localStorage`, storage, or network
+    imports (`persist.ts` deferred).
   - `src/render/` — `iso.ts` (pure 5×5 isometric projection, padded ≥44 px
-    picking, CSS/DPR mapping), `viewModel.ts` (pure rules-derived selectors,
-    preview intents/End Turn labels, stars), `board.ts`/`units.ts`/`theme.ts`
-    (plain Canvas2D board, units, HP pips, highlights, intent badges; DPR capped
-    at 2; no PixiJS dependency).
-  - `src/ui/` — `controller.ts` tap/input state machine (selection, legal moves,
-    Bolt/Gale targeting and directions, cancel, End Turn, disabled-control and
-    terminal locks) and `hud.ts` 360×640 HUD (top bar, squad chip, spell tray,
-    ordered intent preview, End Turn prediction/lethal state, 48×48 Gale
-    direction buttons, accessible labels/≥44 px controls, minimal victory card).
+    picking, CSS/DPR mapping), `viewModel.ts` (pure rules-derived selectors for
+    all four spells, Swap/Ward target lists, Gale trial trajectory, preview
+    intents/End Turn labels, live stars, Labels flag/enemy ID data, share/stats),
+    `board.ts`/`units.ts`/`theme.ts` (plain Canvas2D board, units, HP pips,
+    highlights, trajectory markers, Labels-gated enemy ID tags, intent badges;
+    DPR capped at 2; no PixiJS dependency).
+  - `src/ui/` — `dom.ts` shared DOM/target helpers; `controller.ts` tap/input
+    state machine (selection, all spells, Swap/Ward targeting, Gale optional
+    drag with direction inference/center cancel, disabled Undo/Rewind guards,
+    terminal locks); `hud.ts` 360×640 HUD (top bar, Help/Pause, current-squad
+    strip, all-spell tray with shared tooltips/disabled reasons, collapsible
+    ordered preview drawer, disabled/inert `Undo`/`Rewind 2`, exact End Turn
+    prediction/lethal state, 48×48 Gale arrows, accessible labels/≥44 px
+    controls); `levelSelect.ts` entry view; `overlays.ts` Pause/Settings;
+    `ledger.ts` Rules Ledger; `tutorial.ts` enemy cards/coach marks/quips;
+    `resultCards.ts` Victory/Defeat/Ward Secured + Web Share/clipboard handling.
   - `tests/` — Vitest tests for base-path resolution, production build output
     in both base modes, shell mount behavior, the rules engine under
     `tests/rules/` (unit, fixed-seed preview fuzz, source purity), level content
     under `tests/content/` (validation, action parsing, TypeScript walkthrough
     replay/golden previews, build validation, and Python-oracle parity invoking
-    `tools/`), and the L1 slice under `tests/render/`, `tests/ui/`, and
-    `tests/game/` (iso/picking, view model, controller, HUD/jsdom, tap-only
-    playthrough, preview parity).
+    `tools/`), session under `tests/state/`, and the browser app under
+    `tests/render/`, `tests/ui/`, and `tests/game/` (iso/picking, view model,
+    controller, full HUD, Level Select, overlays/ledger, tutorial, result cards,
+    preview parity, Level Select → L1 playthrough, L1–L5 campaign, and
+    view-state/CSS contract).
   - `package.json`, `package-lock.json`, `tsconfig.json`, `vite.config.ts`,
     `vitest.config.ts`, `eslint.config.js` — tooling and build config.
-  - Deferred: Undo/Rewind/Retry, L2–L5 UI, full UX overlays/onboarding/ledger/
-    settings, persistence, audio/VFX, and PWA service worker.
+  - Deferred: Stage 6 Undo/Rewind history/charge semantics (controls render
+    disabled/inert), persistence/reload-safe progression/settings, Gilded Ward
+    palette application, audio/VFX/haptics/reduced-motion runtime effects, and
+    PWA service worker.
 - **Browser commands (Node 24, matching Pages):**
   - `npm ci` — install dependencies from the lockfile.
   - `npm run dev` / `npm run preview` — local dev server / preview built app.
@@ -90,10 +113,13 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   (`sim.py`, `levels.py`, `levels_data.py`, `verify.py`, `solver.py`).
   Reference check: `python3 tools/verify.py` from the repository root.
 - **Browser game architecture:** TypeScript (strict) + Vite. The implemented
-  Stage 4 minimal L1 slice uses a **plain Canvas2D** renderer with zero new
-  runtime dependencies and tap-only input; PixiJS/VFX polish, a hand-written
-  PWA service worker, and `localStorage` persistence are deferred to later
-  stages. No backend. Published as a static **GitHub Pages** project site at
+  Stage 5 app uses a **plain Canvas2D** renderer with zero new runtime
+  dependencies, tap-only input plus optional Gale drag, in-memory session
+  progression/settings/onboarding, and full DOM overlays/result cards. Stage 6
+  Undo/Rewind history/charges, `localStorage` persistence, Gilded Ward palette
+  application, audio/VFX/haptics/reduced-motion runtime effects, a hand-written
+  PWA service worker, and PixiJS polish are deferred to later stages. No
+  backend. Published as a static **GitHub Pages** project site at
   **https://mode777.github.io/wizbreach/** (base path `/wizbreach/`).
   Renderer, PWA registration timeline, base-path strategy, and module
   dependency boundaries are recorded in `docs/architecture.md`; module details
@@ -138,15 +164,20 @@ daily-seed mode, accounts, ads/IAP, localization beyond English.
   being added.
 - **Python tools:** standard library only; keep the action notation
   `M/B/G/X/W/E` stable. Run `python3 -m py_compile tools/*.py` when editing.
-- **Browser game:** the app launches directly into the minimal playable L1
-  slice, side-effect free on launch and play (no network or `localStorage`
-  calls, zero console errors); `src/shell.ts` is a legacy static shell. The
-  rules engine in `src/rules/` stays pure, immutable, and DOM-free; UI/render
-  code never reimplements gameplay rules and dispatches through the engine;
-  ghost preview uses the same enemy-phase resolver as End Turn; canonical L1–L5
-  JSON in `src/content/levels/` is validated on load and at Vite build start;
-  no analytics by default; no backend or account system; portrait-first
-  360×640 baseline; performance budgets in `docs/gdd.md` §10.6.
+- **Browser game:** the app launches into Level Select and is side-effect free
+  on launch and play (no network or `localStorage`/storage calls, zero console
+  errors); `src/shell.ts` is a legacy static shell. The rules engine in
+  `src/rules/` stays pure, immutable, and DOM-free; UI/render code never
+  reimplements gameplay rules and dispatches through the engine; ghost preview
+  (including the Gale trial trajectory) uses the same read-only/sequential
+  resolver as End Turn; canonical L1–L5 JSON in `src/content/levels/` is
+  validated on load and at Vite build start; `src/content/reference.ts` is pure
+  shared copy consumed by render/ui and never imports state/render/ui; Stage 5
+  progression/stars/unlocks/settings/onboarding are in memory only; Undo/Rewind
+  controls remain disabled/inert until Stage 6; Gilded Ward status is displayed
+  from session stars without palette application; no analytics by default; no
+  backend or account system; portrait-first 360×640 baseline; performance
+  budgets in `docs/gdd.md` §10.6.
 - **Never weaken or remove checks, tests, or verified-walkthrough assertions.**
 - **Factory files** live in `.github/`, `.opencode/`, and `scripts/factory/`.
   Implementation changes must not modify them unless the human-authored issue

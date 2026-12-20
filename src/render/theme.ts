@@ -36,4 +36,8 @@ export const BOARD_COLORS = {
   brass: '#D97706',
   disabled: '#5B5870',
   good: '#34D399',
+  trajectory: '#4FDBC8',
+  trajectorySoft: 'rgba(79, 219, 200, 0.24)',
+  riftGlow: '#A78BFA',
+  labelBg: 'rgba(14, 11, 34, 0.88)',
 } as const;

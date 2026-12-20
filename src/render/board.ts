@@ -221,11 +221,16 @@ function drawWard(
   ctx.restore();
 }
 
+export interface DrawBoardOptions {
+  readonly labels?: boolean;
+}
+
 /** Draw the full Canvas2D scene in CSS-pixel coordinates. */
 export function drawBoard(
   ctx: CanvasRenderingContext2D,
   layout: IsoLayout,
   view: GameViewModel,
+  options: DrawBoardOptions = {},
 ): void {
   ctx.save();
   ctx.lineJoin = 'round';
@@ -236,7 +241,7 @@ export function drawBoard(
   drawRifts(ctx, layout, view);
   drawCore(ctx, layout, view);
   drawWard(ctx, layout, view);
-  drawUnits(ctx, layout, view);
+  drawUnits(ctx, layout, view, options.labels ?? view.labels);
   drawIntentOverlays(ctx, layout, view);
   ctx.restore();
 }
@@ -244,6 +249,7 @@ export function drawBoard(
 
 export interface RenderBoardOptions {
   readonly devicePixelRatio?: number;
+  readonly labels?: boolean;
 }
 
 /**
@@ -276,6 +282,6 @@ export function renderBoard(
   }
   ctx.setTransform(metrics.dpr, 0, 0, metrics.dpr, 0, 0);
   ctx.clearRect(0, 0, layout.canvasWidth, layout.canvasHeight);
-  drawBoard(ctx, layout, view);
+  drawBoard(ctx, layout, view, { labels: options.labels });
   return true;
 }

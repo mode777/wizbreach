@@ -1,4 +1,4 @@
-import type { Direction } from '../rules/types';
+import type { Direction, Spell } from '../rules/types';
 import {
   baselineIsoLayout,
   directionScreenVector,
@@ -7,25 +7,37 @@ import {
   type Point,
 } from '../render/iso';
 import type { GameViewModel } from '../render/viewModel';
+import { applyMinTarget, makeElement } from './dom';
 
 /**
- * DOM HUD for the minimal Stage 4 L1 slice.
+ * DOM HUD for the Stage 5 gameplay view (SCR-HUD / SCR-TARGET).
  *
  * The HUD is a pure function of the view model: it renders labels, dimmed
- * semantics, the ordered intent preview, direction controls, and the terminal
- * card; all interaction is forwarded to the controller handlers.
+ * semantics, the collapsible ordered intent preview, direction controls, and
+ * the legacy terminal card; all interaction is forwarded to the controller
+ * handlers. Undo and Rewind render disabled/inert until Stage 6 history.
  */
 
 export interface HudHandlers {
   readonly onSelectWizard: (wizard: string) => void;
-  readonly onSelectSpell: (spell: 'Bolt' | 'Gale') => void;
+  readonly onSelectSpell: (spell: Spell) => void;
   readonly onEndTurn: () => void;
   readonly onChooseDirection: (direction: Direction) => void;
+  readonly onHelp?: () => void;
+  readonly onPause?: () => void;
+  readonly onUndo?: () => void;
+  readonly onRewind?: () => void;
+}
+
+export interface MountHudOptions {
+  readonly showTerminalCard?: boolean;
 }
 
 export interface HudView {
   readonly root: HTMLElement;
   readonly canvas: HTMLCanvasElement;
+  readonly boardStage: HTMLElement;
+  readonly tutorialHost: HTMLElement;
   readonly render: (view: GameViewModel, layout?: IsoLayout) => void;
   readonly destroy: () => void;
 }
@@ -112,28 +124,13 @@ function directionButtonCenters(
   return centers;
 }
 
-function applyMinTarget(element: HTMLElement, size = 44): void {
-  element.style.minWidth = `${size}px`;
-  element.style.minHeight = `${size}px`;
-}
-
-function makeElement<K extends keyof HTMLElementTagNameMap>(
-  doc: Document,
-  tag: K,
-  className?: string,
-): HTMLElementTagNameMap[K] {
-  const element = doc.createElement(tag);
-  if (className) {
-    element.className = className;
-  }
-  return element;
-}
-
 export function mountHud(
   container: HTMLElement,
   handlers: HudHandlers,
+  options: MountHudOptions = {},
 ): HudView {
   const doc = container.ownerDocument;
+  const showLegacyCard = options.showTerminalCard !== false;
   const root = makeElement(doc, 'main', 'game');
   root.dataset.testid = 'game';
 
@@ -160,7 +157,31 @@ export function mountHud(
   const status = makeElement(doc, 'p', 'hud-status');
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
-  top.append(titleRow, statusRow, status);
+  const topActions = makeElement(doc, 'div', 'hud-top-actions');
+  const helpButton = makeElement(doc, 'button', 'hud-help-btn');
+  helpButton.type = 'button';
+  helpButton.textContent = '?';
+  helpButton.setAttribute('aria-label', 'Rules Ledger');
+  helpButton.setAttribute('title', 'Open Rules Ledger');
+  applyMinTarget(helpButton);
+  helpButton.addEventListener('click', () => {
+    if (!helpButton.disabled) {
+      handlers.onHelp?.();
+    }
+  });
+  const pauseButton = makeElement(doc, 'button', 'hud-pause-btn');
+  pauseButton.type = 'button';
+  pauseButton.textContent = 'Pause';
+  pauseButton.setAttribute('aria-label', 'Pause game');
+  pauseButton.setAttribute('title', 'Pause');
+  applyMinTarget(pauseButton);
+  pauseButton.addEventListener('click', () => {
+    if (!pauseButton.disabled) {
+      handlers.onPause?.();
+    }
+  });
+  topActions.append(helpButton, pauseButton);
+  top.append(titleRow, statusRow, topActions, status);
 
   // Board panel
   const boardPanel = makeElement(doc, 'section', 'board-panel');
@@ -175,7 +196,16 @@ export function mountHud(
   directionOverlay.style.position = 'absolute';
   directionOverlay.style.inset = '0';
   directionOverlay.style.pointerEvents = 'none';
-  const victoryCard = makeElement(doc, 'section', 'victory-card');
+  const quipAnchor = makeElement(doc, 'div', 'quip-anchor');
+  quipAnchor.setAttribute('aria-live', 'polite');
+  const coachAnchor = makeElement(doc, 'div', 'coach-anchor');
+  const tutorialHost = makeElement(doc, 'div', 'tutorial-layer');
+
+  const victoryCard = makeElement(
+    doc,
+    'section',
+    showLegacyCard ? 'victory-card' : 'hud-terminal-card',
+  );
   victoryCard.hidden = true;
   victoryCard.setAttribute('role', 'status');
   victoryCard.setAttribute('aria-live', 'assertive');
@@ -191,18 +221,49 @@ export function mountHud(
     victoryTurn,
     victoryCore,
   );
-  boardStage.append(canvas, directionOverlay, victoryCard);
+  boardStage.append(
+    canvas,
+    directionOverlay,
+    quipAnchor,
+    coachAnchor,
+    tutorialHost,
+    victoryCard,
+  );
 
-  const previewPanel = makeElement(doc, 'section', 'preview-panel');
+  // Collapsible ordered intent preview drawer.
+  const previewPanel = makeElement(doc, 'section', 'preview-panel preview-drawer');
   previewPanel.setAttribute('aria-label', 'Enemy phase preview');
   const previewHeader = makeElement(doc, 'div', 'preview-header');
   const previewTitle = makeElement(doc, 'span', 'preview-title');
   previewTitle.textContent = 'Enemy phase order';
   const previewTotal = makeElement(doc, 'span', 'preview-total');
-  previewHeader.append(previewTitle, previewTotal);
+  const previewHandle = makeElement(doc, 'button', 'preview-drawer-handle');
+  previewHandle.type = 'button';
+  previewHandle.setAttribute('aria-controls', 'preview-drawer-body');
+  previewHandle.setAttribute('aria-label', 'Toggle enemy phase preview');
+  applyMinTarget(previewHandle);
+  previewHeader.append(previewTitle, previewTotal, previewHandle);
+  const previewBody = makeElement(doc, 'div', 'preview-drawer-body');
+  previewBody.id = 'preview-drawer-body';
   const intentList = makeElement(doc, 'ol', 'intent-list');
-  previewPanel.append(previewHeader, intentList);
+  previewBody.append(intentList);
+  previewPanel.append(previewHeader, previewBody);
   boardPanel.append(boardStage, previewPanel);
+
+  let previewOpen = false;
+  const syncPreviewDrawer = (): void => {
+    previewBody.hidden = !previewOpen;
+    previewHandle.setAttribute('aria-expanded', String(previewOpen));
+    previewHandle.textContent = previewOpen ? 'Preview ▴' : 'Preview ▾';
+  };
+  previewHandle.addEventListener('click', () => {
+    if (previewHandle.disabled) {
+      return;
+    }
+    previewOpen = !previewOpen;
+    syncPreviewDrawer();
+  });
+  syncPreviewDrawer();
 
   // Controls
   const controls = makeElement(doc, 'section', 'hud-controls');
@@ -213,13 +274,39 @@ export function mountHud(
   const spellTray = makeElement(doc, 'div', 'spell-tray');
   spellTray.setAttribute('role', 'group');
   spellTray.setAttribute('aria-label', 'Selected wizard spells');
-  const endTurnRow = makeElement(doc, 'div', 'end-turn-row');
+  const bottomBar = makeElement(doc, 'div', 'bottom-bar end-turn-row');
+  const undoButton = makeElement(doc, 'button', 'control-btn undo-btn');
+  undoButton.type = 'button';
+  undoButton.textContent = 'Undo';
+  undoButton.setAttribute('aria-label', 'Undo, unavailable');
+  undoButton.disabled = true;
+  undoButton.setAttribute('aria-disabled', 'true');
+  undoButton.classList.add('is-disabled');
+  applyMinTarget(undoButton);
+  undoButton.addEventListener('click', () => {
+    if (!undoButton.disabled) {
+      handlers.onUndo?.();
+    }
+  });
+  const rewindButton = makeElement(doc, 'button', 'control-btn rewind-btn');
+  rewindButton.type = 'button';
+  rewindButton.textContent = 'Rewind 2';
+  rewindButton.setAttribute('aria-label', 'Rewind 2, unavailable');
+  rewindButton.disabled = true;
+  rewindButton.setAttribute('aria-disabled', 'true');
+  rewindButton.classList.add('is-disabled');
+  applyMinTarget(rewindButton);
+  rewindButton.addEventListener('click', () => {
+    if (!rewindButton.disabled) {
+      handlers.onRewind?.();
+    }
+  });
   const endTurnButton = makeElement(doc, 'button', 'end-turn-btn');
   endTurnButton.type = 'button';
   applyMinTarget(endTurnButton);
   endTurnButton.addEventListener('click', () => handlers.onEndTurn());
-  endTurnRow.append(endTurnButton);
-  controls.append(squadStrip, spellTray, endTurnRow);
+  bottomBar.append(undoButton, rewindButton, endTurnButton);
+  controls.append(squadStrip, spellTray, bottomBar);
 
   root.append(top, boardPanel, controls);
   container.replaceChildren(root);
@@ -228,7 +315,8 @@ export function mountHud(
     view: GameViewModel,
     layout: IsoLayout = baselineIsoLayout(),
   ): void => {
-    root.classList.toggle('is-terminal', view.terminal.locked);
+    const locked = view.terminal.locked;
+    root.classList.toggle('is-terminal', locked);
     title.textContent = view.titleLabel;
     turn.textContent = view.turnLabel;
 
@@ -245,11 +333,18 @@ export function mountHud(
     liveStarsNumber.textContent = `${view.liveStars.count}★`;
     status.textContent = view.statusLabel;
 
+    helpButton.disabled = locked;
+    helpButton.setAttribute('aria-disabled', String(locked));
+    pauseButton.disabled = locked;
+    pauseButton.setAttribute('aria-disabled', String(locked));
+    previewHandle.disabled = locked;
+    previewHandle.setAttribute('aria-disabled', String(locked));
+
     const canvasLabel = `5 by 5 isometric tactical board. ${view.statusLabel}.`;
     canvas.setAttribute('aria-label', canvasLabel);
     canvas.style.aspectRatio = `${layout.canvasWidth} / ${layout.canvasHeight}`;
 
-    // Squad chips
+    // Squad chips (current squad only)
     squadStrip.replaceChildren();
     for (const chip of view.squad) {
       const button = makeElement(doc, 'button', 'squad-chip');
@@ -288,7 +383,7 @@ export function mountHud(
       squadStrip.append(button);
     }
 
-    // Spell tray
+    // Spell tray (selected wizard's Bolt + signature)
     spellTray.replaceChildren();
     for (const card of view.spells) {
       const button = makeElement(doc, 'button', 'spell-card');
@@ -319,19 +414,22 @@ export function mountHud(
       header.append(spellName, spellRange);
       const description = makeElement(doc, 'span', 'spell-description');
       description.textContent = card.description;
-      button.append(header, description);
+      const tooltip = makeElement(doc, 'span', 'spell-tooltip');
+      tooltip.textContent = card.tooltip;
+      const reason = makeElement(doc, 'span', 'spell-reason');
+      reason.textContent = card.reason;
+      reason.hidden = card.reason === '';
+      button.append(header, description, tooltip, reason);
       button.addEventListener('click', () => {
-        if (card.spell === 'Bolt' || card.spell === 'Gale') {
+        if (!button.disabled) {
           handlers.onSelectSpell(card.spell);
         }
       });
       spellTray.append(button);
     }
 
-    // Ordered intent preview
-    previewTotal.textContent = `Total: Core −${view.endTurn.totalCoreDamage}${
-      view.endTurn.lethal ? ' (Lethal)' : ''
-    }`;
+    // Ordered intent preview (drawer body)
+    previewTotal.textContent = `Total: Core −${view.endTurn.totalCoreDamage}`;
     intentList.replaceChildren();
     if (view.intentList.length === 0) {
       const empty = makeElement(doc, 'li', 'intent-empty');
@@ -342,6 +440,8 @@ export function mountHud(
         const item = makeElement(doc, 'li', 'intent-item');
         item.dataset.intentKind = intent.kind;
         item.dataset.enemyId = intent.enemyId;
+        item.dataset.label = intent.label;
+        item.dataset.order = String(intent.order);
         item.textContent = `${intent.order}. ${intent.enemyId} ${intent.label}`;
         intentList.append(item);
       }
@@ -361,8 +461,7 @@ export function mountHud(
         button.type = 'button';
         button.dataset.direction = direction;
         const disabled =
-          view.terminal.locked ||
-          !view.targeting.directions.includes(direction);
+          locked || !view.targeting.directions.includes(direction);
         button.setAttribute('aria-label', DIRECTION_ACCESSIBLE[direction]);
         const glyph = directionArrowGlyph(layout, direction);
         button.textContent = `${glyph} ${direction}`;
@@ -377,44 +476,58 @@ export function mountHud(
         button.style.left = `${position.x}px`;
         button.style.top = `${position.y}px`;
         button.style.transform = 'translate(-50%, -50%)';
-        button.addEventListener('click', () =>
-          handlers.onChooseDirection(direction),
-        );
+        button.addEventListener('click', () => {
+          if (!button.disabled) {
+            handlers.onChooseDirection(direction);
+          }
+        });
         directionOverlay.append(button);
       }
     }
+
+    // Bottom bar: Undo/Rewind are inert and disabled in Stage 5.
+    undoButton.disabled = true;
+    undoButton.setAttribute('aria-disabled', 'true');
+    undoButton.classList.add('is-disabled');
+    rewindButton.disabled = true;
+    rewindButton.setAttribute('aria-disabled', 'true');
+    rewindButton.classList.add('is-disabled');
 
     // End Turn prediction
     endTurnButton.textContent = view.endTurn.label;
     endTurnButton.setAttribute('aria-label', view.endTurn.accessibleLabel);
     endTurnButton.classList.toggle('is-lethal', view.endTurn.lethal);
     endTurnButton.classList.toggle('is-safe', view.endTurn.safe);
-    endTurnButton.disabled = view.terminal.locked;
-    endTurnButton.setAttribute(
-      'aria-disabled',
-      String(view.terminal.locked),
-    );
+    endTurnButton.disabled = locked;
+    endTurnButton.setAttribute('aria-disabled', String(locked));
 
-    // Minimal terminal card
-    victoryCard.hidden = !view.victory.active;
-    victoryCard.classList.toggle('is-victory', view.victory.won);
-    victoryCard.classList.toggle('is-defeat', view.victory.lost);
-    if (view.victory.active) {
-      victoryTitle.textContent = view.victory.title;
-      victoryStars.textContent = view.victory.starsLabel;
-      victoryStars.setAttribute(
-        'aria-label',
-        view.victory.starsAccessibleLabel,
-      );
-      victoryStarsText.textContent = `${view.victory.stars} / ${view.victory.maxStars} stars`;
-      victoryTurn.textContent = view.victory.turnSummary;
-      victoryCore.textContent = view.victory.coreSummary;
+    // Legacy terminal card (direct HUD mounts) / hidden when the app shows
+    // full result cards instead.
+    if (showLegacyCard) {
+      victoryCard.hidden = !view.victory.active;
+      victoryCard.classList.toggle('is-victory', view.victory.won);
+      victoryCard.classList.toggle('is-defeat', view.victory.lost);
+      if (view.victory.active) {
+        victoryTitle.textContent = view.victory.title;
+        victoryStars.textContent = view.victory.starsLabel;
+        victoryStars.setAttribute(
+          'aria-label',
+          view.victory.starsAccessibleLabel,
+        );
+        victoryStarsText.textContent = `${view.victory.stars} / ${view.victory.maxStars} stars`;
+        victoryTurn.textContent = view.victory.turnSummary;
+        victoryCore.textContent = view.victory.coreSummary;
+      }
+    } else {
+      victoryCard.hidden = true;
     }
   };
 
   return {
     root,
     canvas,
+    boardStage,
+    tutorialHost,
     render,
     destroy: () => {
       root.remove();

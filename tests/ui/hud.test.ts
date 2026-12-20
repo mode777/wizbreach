@@ -7,7 +7,8 @@ import { applyAction } from '../../src/rules/engine';
 import { DIRECTION_DELTAS, parseCoord } from '../../src/rules/geometry';
 import { baselineIsoLayout, tileCenter, type IsoLayout } from '../../src/render/iso';
 import { buildViewModel } from '../../src/render/viewModel';
-import type { GameState } from '../../src/rules/types';
+import type { GameState, Spell } from '../../src/rules/types';
+import { SPELL_REFERENCE } from '../../src/content/reference';
 import { mountHud, type HudHandlers } from '../../src/ui/hud';
 import { makeState } from '../rules/fixtures';
 
@@ -446,5 +447,308 @@ describe('HUD rendering (T4)', () => {
       layout,
     );
     expect(errorSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('HUD Stage 5 full layer (T5)', () => {
+  function setupWithHandlers(handlers: HudHandlers) {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const hud = mountHud(container, handlers);
+    return { container, hud };
+  }
+
+  function viewForLevel(
+    levelId: string,
+    wizard: string,
+    state = levelToGameState(requireLevel(levelId)),
+  ) {
+    return buildViewModel(state, requireLevel(levelId), {
+      selectedWizard: wizard,
+      targeting: null,
+    });
+  }
+
+  it('renders Help/Pause controls, Undo/Rewind inert guards, and accessible names', () => {
+    const handlers: HudHandlers = {
+      onSelectWizard: vi.fn(),
+      onSelectSpell: vi.fn(),
+      onEndTurn: vi.fn(),
+      onChooseDirection: vi.fn(),
+      onHelp: vi.fn(),
+      onPause: vi.fn(),
+      onUndo: vi.fn(),
+      onRewind: vi.fn(),
+    };
+    const { container, hud } = setupWithHandlers(handlers);
+    hud.render(viewFor(levelToGameState(L1)), layout);
+
+    const help = container.querySelector<HTMLButtonElement>('.hud-help-btn');
+    const pause = container.querySelector<HTMLButtonElement>('.hud-pause-btn');
+    expect(help?.textContent).toBe('?');
+    expect(help?.getAttribute('aria-label')).toBe('Rules Ledger');
+    expect(pause?.textContent).toContain('Pause');
+    expect(pause?.getAttribute('aria-label')).toContain('Pause');
+    expect(help?.disabled).toBe(false);
+    expect(pause?.disabled).toBe(false);
+    help?.click();
+    pause?.click();
+    expect(handlers.onHelp).toHaveBeenCalledTimes(1);
+    expect(handlers.onPause).toHaveBeenCalledTimes(1);
+
+    const bottom = [...container.querySelectorAll('.bottom-bar button')];
+    expect(bottom.map((button) => button.textContent)).toEqual([
+      'Undo',
+      'Rewind 2',
+      'End Turn · Core −1',
+    ]);
+    const undo = container.querySelector<HTMLButtonElement>('.undo-btn');
+    const rewind = container.querySelector<HTMLButtonElement>('.rewind-btn');
+    for (const button of [undo, rewind]) {
+      expect(button?.disabled).toBe(true);
+      expect(button?.getAttribute('aria-disabled')).toBe('true');
+      expect(button?.classList.contains('is-disabled')).toBe(true);
+      expect(Number.parseFloat(button?.style.minWidth ?? '0')).toBeGreaterThanOrEqual(44);
+      expect(Number.parseFloat(button?.style.minHeight ?? '0')).toBeGreaterThanOrEqual(44);
+    }
+    undo?.click();
+    rewind?.click();
+    expect(handlers.onUndo).not.toHaveBeenCalled();
+    expect(handlers.onRewind).not.toHaveBeenCalled();
+    expect(container.querySelector('.bottom-bar')).not.toBeNull();
+    assertMinimumTargets(container);
+  });
+
+  it('renders only the current squad strip', () => {
+    const l1 = setupWithHandlers(makeHandlers());
+    l1.hud.render(viewForLevel('L1', 'Gust'), layout);
+    expect(l1.container.querySelectorAll('.squad-chip')).toHaveLength(1);
+    expect(
+      l1.container.querySelector('.squad-chip[data-wizard="Slipp"]'),
+    ).toBeNull();
+    document.body.replaceChildren();
+
+    const l2 = setupWithHandlers(makeHandlers());
+    l2.hud.render(viewForLevel('L2', 'Gust'), layout);
+    expect(
+      [...l2.container.querySelectorAll<HTMLButtonElement>('.squad-chip')].map(
+        (chip) => chip.dataset.wizard,
+      ),
+    ).toEqual(['Gust', 'Slipp']);
+    document.body.replaceChildren();
+
+    const l3 = setupWithHandlers(makeHandlers());
+    const state = levelToGameState(requireLevel('L3'));
+    const view = buildViewModel(state, requireLevel('L3'), {
+      selectedWizard: 'Slipp',
+      targeting: { kind: 'swap', wizard: 'Slipp' },
+    });
+    l3.hud.render(view, layout);
+    expect(
+      [...l3.container.querySelectorAll<HTMLButtonElement>('.squad-chip')].map(
+        (chip) => chip.dataset.wizard,
+      ),
+    ).toEqual(['Gust', 'Slipp', 'Bram']);
+  });
+
+  it('renders all four spell cards with shared one-line tooltips and disabled reasons', () => {
+    const expectedByWizard: Readonly<Record<string, readonly Spell[]>> = {
+      Gust: ['Bolt', 'Gale'],
+      Slipp: ['Bolt', 'Swap'],
+      Bram: ['Bolt', 'Ward'],
+    };
+    const seen = new Set<Spell>();
+    for (const [levelId, wizard] of [
+      ['L1', 'Gust'],
+      ['L2', 'Slipp'],
+      ['L3', 'Bram'],
+    ] as const) {
+      document.body.replaceChildren();
+      const { container, hud } = setupWithHandlers(makeHandlers());
+      hud.render(viewForLevel(levelId, wizard), layout);
+      const cards = [
+        ...container.querySelectorAll<HTMLButtonElement>('.spell-card'),
+      ];
+      expect(cards.map((card) => card.dataset.spell)).toEqual(
+        expectedByWizard[wizard],
+      );
+      for (const card of cards) {
+        const name = card.dataset.spell as Spell;
+        seen.add(name);
+        expect(card.getAttribute('title')).toBe(SPELL_REFERENCE[name].tooltip);
+        expect(card.querySelector('.spell-tooltip')?.textContent).toBe(
+          SPELL_REFERENCE[name].tooltip,
+        );
+        expect(card.getAttribute('aria-label')).toContain(
+          SPELL_REFERENCE[name].description,
+        );
+      }
+      assertMinimumTargets(container);
+    }
+    expect([...seen].sort()).toEqual(['Bolt', 'Gale', 'Swap', 'Ward']);
+
+    // Cast Slipp's Swap and confirm visible disabled reason.
+    document.body.replaceChildren();
+    const state = levelToGameState(requireLevel('L2'));
+    const swapped = applyAction(state, {
+      type: 'swap',
+      wizard: 'Slipp',
+      target: 'S1',
+    });
+    expect(swapped.ok).toBe(true);
+    if (!swapped.ok) {
+      return;
+    }
+    const { container, hud } = setupWithHandlers(makeHandlers());
+    hud.render(
+      buildViewModel(swapped.state, requireLevel('L2'), {
+        selectedWizard: 'Slipp',
+        targeting: null,
+      }),
+      layout,
+    );
+    const swap = container.querySelector<HTMLButtonElement>(
+      '[data-spell="Swap"]',
+    );
+    expect(swap?.disabled).toBe(true);
+    expect(swap?.querySelector('.spell-reason')?.textContent).toBe(
+      'Already cast this turn.',
+    );
+    expect(swap?.querySelector('.spell-reason')?.hasAttribute('hidden')).toBe(
+      false,
+    );
+  });
+
+  it('toggles the collapsible preview drawer handle and keeps exact labels', () => {
+    const { container, hud } = setup();
+    hud.render(viewFor(levelToGameState(L1)), layout);
+    const handle = container.querySelector<HTMLButtonElement>(
+      '.preview-drawer-handle',
+    );
+    const body = container.querySelector('.preview-drawer-body');
+    expect(handle?.getAttribute('aria-expanded')).toBe('false');
+    expect(body?.hasAttribute('hidden')).toBe(true);
+    expect(
+      Number.parseFloat(handle?.style.minWidth ?? '0'),
+    ).toBeGreaterThanOrEqual(44);
+    handle?.click();
+    expect(handle?.getAttribute('aria-expanded')).toBe('true');
+    expect(body?.hasAttribute('hidden')).toBe(false);
+    expect(handle?.textContent).toContain('▴');
+    handle?.click();
+    expect(body?.hasAttribute('hidden')).toBe(true);
+    expect(handle?.textContent).toContain('▾');
+
+    const spitState = makeState({
+      wizards: [{ name: 'Gust', tile: 'C3' }],
+      enemies: [
+        { id: 'S1', kind: 'Spitter', tile: 'E5' },
+        { id: 'S2', kind: 'Spitter', tile: 'A2' },
+      ],
+      core: 'E1',
+    });
+    hud.render(
+      buildViewModel(spitState, L1, {
+        selectedWizard: 'Gust',
+        targeting: null,
+      }),
+      layout,
+    );
+    expect(
+      [...container.querySelectorAll('.intent-list li')].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(['1. S1 SPIT Core −1', '2. S2 BLOCKED']);
+    expect(container.querySelector('.preview-total')?.textContent).toBe(
+      'Total: Core −1',
+    );
+
+    const stuckState = makeState({
+      wizards: [{ name: 'Gust', tile: 'A1' }],
+      enemies: [{ id: 'M1', kind: 'Mite', tile: 'C2' }],
+      walls: ['D2', 'C1'],
+      core: 'E1',
+    });
+    hud.render(
+      buildViewModel(stuckState, L1, {
+        selectedWizard: 'Gust',
+        targeting: null,
+      }),
+      layout,
+    );
+    expect(
+      [...container.querySelectorAll('.intent-list li')].map(
+        (item) => item.textContent,
+      ),
+    ).toEqual(['1. M1 STUCK']);
+    expect(container.querySelector('.preview-total')?.textContent).toBe(
+      'Total: Core −0',
+    );
+    expect(container.querySelector('.end-turn-btn')?.textContent).toBe(
+      'End Turn · Core −0 (Safe)',
+    );
+  });
+
+  it('marks safe and lethal End Turn states with exact labels', () => {
+    const { container, hud } = setup();
+    const state = levelToGameState(L1);
+    const cast = applyAction(state, {
+      type: 'bolt',
+      wizard: 'Gust',
+      target: 'M1',
+    });
+    if (!cast.ok) {
+      throw new Error('Bolt should be legal');
+    }
+    hud.render(viewFor(cast.state), layout);
+    const safe = container.querySelector<HTMLButtonElement>('.end-turn-btn');
+    expect(safe?.textContent).toBe('End Turn · Core −0 (Safe)');
+    expect(safe?.classList.contains('is-safe')).toBe(true);
+    expect(safe?.classList.contains('is-lethal')).toBe(false);
+
+    const lethal = makeState({
+      wizards: [{ name: 'Gust', tile: 'C1' }],
+      enemies: [{ id: 'M1', kind: 'Mite', tile: 'D1' }],
+      core: 'E1',
+      coreHp: 1,
+    });
+    hud.render(viewFor(lethal), layout);
+    const risky = container.querySelector<HTMLButtonElement>('.end-turn-btn');
+    expect(risky?.textContent).toBe('End Turn · Core −1 (Lethal)');
+    expect(risky?.classList.contains('is-lethal')).toBe(true);
+    expect(risky?.getAttribute('aria-label')).toBe(
+      'End Turn, Core minus 1, lethal',
+    );
+  });
+
+  it('disables every control on terminal HUD views', () => {
+    const { container, hud } = setup();
+    const state = levelToGameState(L1);
+    const bolt = applyAction(state, {
+      type: 'bolt',
+      wizard: 'Gust',
+      target: 'M1',
+    });
+    if (!bolt.ok) {
+      throw new Error('Bolt');
+    }
+    const end = applyAction(bolt.state, { type: 'endTurn' });
+    if (!end.ok) {
+      throw new Error('End');
+    }
+    const gale = applyAction(end.state, {
+      type: 'gale',
+      wizard: 'Gust',
+      target: 'M2',
+      direction: 'N',
+    });
+    if (!gale.ok) {
+      throw new Error('Gale');
+    }
+    hud.render(viewFor(gale.state), layout);
+    for (const button of container.querySelectorAll<HTMLButtonElement>('button')) {
+      expect(button.disabled).toBe(true);
+    }
+    assertMinimumTargets(container);
   });
 });
